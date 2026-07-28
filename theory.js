@@ -23,32 +23,48 @@ var sDomainTime = 1;
 var automationEnabled = false;
 var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
 
-
-// UI Sliders
-var tDomainSlider = ui.createSlider({
-    value: tDomainTime,
-    onValueChanged: () => {
-        tDomainTime = Math.round(tDomainSlider.value)
+const parseBigNumBSF = (str) => {
+    try {
+        return BigNumber.fromBase64String(str);
     }
-}); 
-var sDomainSlider = ui.createSlider({
-    value: sDomainTime,
-    onValueChanged: () => {
-        sDomainTime = Math.round(sDomainSlider.value)
+    catch {
+        return parseBigNumber(str);
     }
-});
+};
 
-tDomainSlider.maximum = 60;
-tDomainSlider.minimum = 1;
-sDomainSlider.maximum = 60;
-sDomainSlider.minimum = 1;
-
-var autoLaplaceToggle = ui.createSwitch({
-    onToggled: () => {
-        automationEnabled = !automationEnabled;
-        timer = 0;
+// stolen from magnetic fields
+const getTimeString = (time) => {
+    let minutes = Math.floor(time / 60);
+    let seconds = time - minutes*60;
+    let timeString;
+    if(minutes >= 60)
+    {
+        let hours = Math.floor(minutes / 60);
+        if (hours >= 24)
+        {
+            let days = Math.floor(hours / 24);
+            hours -= days*24;
+            minutes -= hours*60 + days*60*24;
+            timeString = `
+                ${days}d  
+                ${hours}:${
+                minutes.toString().padStart(2, '0')}:${
+                seconds.toFixed(1).padStart(4, '0')}`;
+        }
+        else {
+            minutes -= hours*60;
+            timeString = `${hours}:${
+            minutes.toString().padStart(2, '0')}:${
+            seconds.toFixed(1).padStart(4, '0')}`;
+        }
     }
-});
+    else
+    {
+        timeString = `${minutes.toString()}:${
+        seconds.toFixed(1).padStart(4, '0')}`;
+    }
+    return timeString;
+};
 
 var init = () => {
     currency = theory.createCurrency();
@@ -77,18 +93,21 @@ var init = () => {
         c1Exponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("c_1", 0.05);
         c1Exponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("c_1", "0.05");
         c1Exponent.boughtOrRefunded = (_) => { theory.invalidatePrimaryEquation(); };
+        c1Exponent.canBeRefunded = () => challengeUnlock.level === 0;
     }
     {
         piExponent = theory.createMilestoneUpgrade(1, 4);
         piExponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("Π", "0.1");
         piExponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("Π", "0.1");
         piExponent.boughtOrRefunded = (_) => { theory.invalidatePrimaryEquation(); };
+        piExponent.canBeRefunded = () => challengeUnlock.level === 0;
     }
     {
         lambdaBase = theory.createMilestoneUpgrade(2, 2);
         lambdaBase.getDescription = (_) => "Multiply λ base by 10";
         lambdaBase.getInfo = (_) => "Multiply λ base by 10";
         lambdaBase.boughtOrRefunded = (_) => { theory.invalidatePrimaryEquation(); };
+        lambdaBase.canBeRefunded = () => challengeUnlock.level === 0;
     }
     {
         challengeUnlock = theory.createMilestoneUpgrade(3, 1);
@@ -155,16 +174,14 @@ var init = () => {
     // Defines the super exponential cost model
     class SuperExponentialCost{
         constructor(initialCost, firstIncrease, increment) {
-            this.initialCost = initialCost;
-            this.firstIncrease = firstIncrease;
-            this.increment = increment;
+            this.initialCost = BigNumber.from(initialCost);
+            this.firstIncrease = BigNumber.from(firstIncrease).log10();
+            this.increment = BigNumber.from(increment).log10();
         }
 
         getCostFunction(){
             return (level) => {
-                return BigNumber.from(this.initialCost) * BigNumber.TEN.pow(level / 2 * (
-                    2 * BigNumber.from(this.firstIncrease).log10() + (level - 1) * BigNumber.from(this.increment).log10()
-                ))
+                return this.initialCost * BigNumber.TEN.pow(level / 2 * (2 * this.firstIncrease + (level - 1) * this.increment));
             }
         }
 
@@ -184,15 +201,15 @@ var init = () => {
 
         getInternalState() {
             return JSON.stringify({
-                currency: BigNumber.toString(this.currency),
-                laplaceCurrency: BigNumber.toString(this.laplaceCurrency)
+                currency: this.currency.toBase64String(),
+                laplaceCurrency: this.laplaceCurrency.toBase64String()
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state)
-            this.currency = BigNumber.from(values.currency)
-            this.laplaceCurrency = BigNumber.from(values.currency)
+            this.currency = parseBigNumBSF(values.currency)
+            this.laplaceCurrency = parseBigNumBSF(values.currency)
         }
 
         primaryEquation() {
@@ -246,7 +263,7 @@ var init = () => {
                 }
             });
             this.pauseSwitch = ui.createSwitch({
-                isToggled: this.isPaused,
+                isToggled: () => this.isPaused,
                 onToggled: () => this.isPaused = !this.isPaused
             })
             this.menu = this.createTSliderMenu()
@@ -292,8 +309,8 @@ var init = () => {
             this.lambda = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = (-3)^{" + this.lambda.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.c2s.upgrade.level), 
-                "\\lambda = " + this.getLambda(this.c2s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), 
+                "\\lambda = " + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(10)),
                 laplaceUpgrade: true    
             }
@@ -306,23 +323,19 @@ var init = () => {
             }
         }
 
-        unlock(){
-            if(systems[0].laplaceCurrency >= BigNumber.from(1e40)){
-                this.isUnlocked = true;
-            }
-            else{
-                let menu = ui.createPopup({
-                    title: "Unlock Condition",
-                    content: ui.createStackLayout({
-                        children: [
-                            ui.createLatexLabel({
-                                text: Utils.getMath("\\Lambda > 1e40")
-                            }),
-                        ]
-                    })
-                });
-                    menu.show();
-            }
+        unlockCondition() {
+            return systems[0].laplaceCurrency >= BigNumber.from(1e40);
+        }
+
+        unlockConditionLatex() {
+            return `\\Lambda > 1e40`;
+        }
+
+        rewardsList() {
+            return [
+                `Unlock Laplace Transform automation options.`,
+                `Additionally, each challenge completion increases $\\lambda$ base by 100.`,
+            ];
         }
 
         isCleared(){
@@ -339,13 +352,15 @@ var init = () => {
         getIQs() { return this.denominator != BigNumber.ZERO? this.denominator.pow(-1) * (-1 * this.imagS) : BigNumber.ZERO}
         tick(elapsedTime, _) {
             let dt = elapsedTime;
-            if (laplaceActive && !this.isPaused){
+            if (laplaceActive){
                 this.realS = parseFloat(Math.cos(2 * Math.PI * this.t).toFixed(3));
                 this.imagS = parseFloat(Math.sin(2 * Math.PI * this.t).toFixed(3));
                 this.denominator = BigNumber.from((1 + this.realS) ** 2 + this.imagS ** 2);
-                this.R += this.getC1S(this.c1s.upgrade.level) * (1 - this.getRQs()) * dt;
-                this.I += this.getC2S(this.c2s.upgrade.level) / (1.1 - this.getIQs()) * dt;
-                this.laplaceCurrency += this.R * this.I * this.getC3(this.c3.upgrade.level) * dt;
+                if (!this.isPaused) {
+                    this.R += this.getC1S(this.c1s.upgrade.level) * (1 - this.getRQs()) * dt;
+                    this.I += this.getC2S(this.c2s.upgrade.level) / (1.1 - this.getIQs()) * dt;
+                    this.laplaceCurrency += this.R * this.I * this.getC3(this.c3.upgrade.level) * dt;
+                }
             }
             else if (!this.isPaused){
                 this.currency += this.getC1(this.c1.upgrade.level) * this.getC2(this.c2.upgrade.level) 
@@ -357,22 +372,9 @@ var init = () => {
             }
         }
 
-        viewReward(){
-            let menu = ui.createPopup({
-                title: "Reward",
-                content: ui.createStackLayout({
-                    children: [
-                        ui.createLatexLabel({
-                            text: Utils.getMath("\\text{Unlock Laplace Transform automation options. \\\\ Additionally, each challenge completion \\\\ increases \\lambda \\ base by 100.}")
-                        })
-                    ]
-                })
-            })
-            menu.show();
-        }
-
         createTSliderMenu() {
             let menu = ui.createPopup({
+                isPeekable: true,
                 title: "Value of t Adjustment",
                 content: ui.createStackLayout({
                     children: [
@@ -439,26 +441,26 @@ var init = () => {
         getInternalState() {
             return JSON.stringify({
                 t: `${this.t}`,
-                R: `${this.R}`,
-                I: `${this.I}`,
+                R: `${this.R.toBase64String()}`,
+                I: `${this.I.toBase64String()}`,
                 isPaused: `${this.isPaused}`,
                 isUnlocked: `${this.isUnlocked}`,
-                currency: `${this.currency}`,
-                laplaceCurrency: `${this.laplaceCurrency}`,
-                maxRho: `${this.maxRho}`
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
             if(values.t) { this.t = parseFloat(values.t); this.tSlider.value = this.t; }
-            if(values.R) this.R = parseBigNumber(values.R);
-            if(values.I) this.I = parseBigNumber(values.I);
+            if(values.R) this.R = parseBigNumBSF(values.R);
+            if(values.I) this.I = parseBigNumBSF(values.I);
             if(values.isPaused) { this.isPaused = values.isPaused == "true"; this.pauseSwitch.isToggled = values.isPaused == "true"; }
             if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
-            if(values.currency) this.currency = parseBigNumber(values.currency);
-            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumber(values.laplaceCurrency);
-            if(values.maxRho) this.maxRho = parseBigNumber(values.maxRho);
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
         }
 
         processPublish(){
@@ -489,7 +491,7 @@ var init = () => {
                 internalId: 1,
                 description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e1, Math.log2(1.8)),
+                costModel: new FirstFreeCost(new ExponentialCost(1e1, Math.log2(1.8))),
                 laplaceUpgrade: false,
             }
 
@@ -503,7 +505,7 @@ var init = () => {
             this.n = {
                 internalId: 3,
                 description: (_) => Utils.getMath("n = " + this.getN(this.n.upgrade.level)),
-                info: (amount) => Utils.getMathTo("n =" + this.getN(this.n.upgrade.level), " n =" + this.getN(this.n.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("n =" + this.getN(this.n.upgrade.level), "n =" + this.getN(this.n.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e3, Math.log2(5e2)),
                 maxLevel: 4,
                 laplaceUpgrade: false
@@ -512,7 +514,7 @@ var init = () => {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
-                costModel: new ExponentialCost(50, Math.log2(1.8)),
+                costModel: new FirstFreeCost(new ExponentialCost(50, Math.log2(1.8))),
                 laplaceUpgrade: true
             }
 
@@ -527,8 +529,7 @@ var init = () => {
             this.lambda = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = 0.7^{" + this.lambda.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), 
-                "\\lambda = " + this.getLambda(this.lambda.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), "\\lambda = " + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e2, Math.log2(1e3)),
                 maxLevel: 10,
                 laplaceUpgrade: true    
@@ -551,14 +552,14 @@ var init = () => {
             }
         }
         
-        getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
+        getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
         getC2(level) { return BigNumber.TWO.pow(level); }
         getN(level) { return 2 * level + 1; }
         getNFactorial(value) { return (2 * BigNumber.PI * value).pow(0.5) * (BigNumber.from(value) / BigNumber.E).pow(value) * (
             // Stirling series to approximate factorial
               1 + 1 / (12 * value) + 1 / (288 * value ** 2) - 139 / (51840 * value ** 3) - 571 / (2488320 * value ** 4) )};
 
-        getC1S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
+        getC1S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
         getC2S(level) { return BigNumber.TWO.pow(level); }
         getLambda(level) { return BigNumber.from(0.7).pow(level); }
         getQS() { return this.getNFactorial(this.getN(this.n.upgrade.level)) / (this.getLambda(this.lambda.upgrade.level).pow
@@ -583,23 +584,18 @@ var init = () => {
             }
         }
 
-        unlock(){
-            if(systems[0].t >= BigNumber.from(1e20)){
-                this.isUnlocked = true;
-            }
-            else{
-                let menu = ui.createPopup({
-                    title: "Unlock Condition",
-                    content: ui.createStackLayout({
-                        children: [
-                            ui.createLatexLabel({
-                                text: Utils.getMath("t > 1e20")
-                            }),
-                        ]
-                    })
-                });
-                    menu.show();
-            }
+        unlockCondition() {
+            return systems[0].t >= BigNumber.from(1e20);
+        }
+
+        unlockConditionLatex() {
+            return `t > 1e20`;
+        }
+
+        rewardsList() {
+            return [
+                `Add an exponent to $\\dot{t}$`
+            ];
         }
 
         isCleared(){
@@ -651,39 +647,26 @@ var init = () => {
             }
             return result;
         }
-        viewReward(){
-            let menu = ui.createPopup({
-                title: "Reward",
-                content: ui.createStackLayout({
-                    children: [
-                        ui.createLatexLabel({
-                            text: Utils.getMath("\\text{Add an exponent to }\\dot{t}")
-                        })
-                    ]
-                })
-            })
-            menu.show();
-        }
 
         getInternalState() {
             return JSON.stringify({
-                t: `${this.t}`,
-                q: `${this.q}`,
+                t: `${this.t.toBase64String()}`,
+                q: `${this.q.toBase64String()}`,
                 isUnlocked: `${this.isUnlocked}`,
-                currency: `${this.currency}`,
-                laplaceCurrency: `${this.laplaceCurrency}`,
-                maxRho: `${this.maxRho}`
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
-            if(values.t) { this.t = parseBigNumber(values.t); }
-            if(values.q) { this.q = parseBigNumber(values.q); }
+            if(values.t) { this.t = parseBigNumBSF(values.t); }
+            if(values.q) { this.q = parseBigNumBSF(values.q); }
             if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
-            if(values.currency) this.currency = parseBigNumber(values.currency);
-            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumber(values.laplaceCurrency);
-            if(values.maxRho) this.maxRho = parseBigNumber(values.maxRho);
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
         }
 
         processPublish(){
@@ -732,7 +715,7 @@ var init = () => {
             this.c1s = {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level)),
-                info: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level)),
+                info: (_) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s} =" + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(1.2)),
                 laplaceUpgrade: true,
                 refundable: true,
@@ -741,7 +724,7 @@ var init = () => {
             this.c2s = {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
-                info: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
+                info: (_) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e6, Math.log2(1.5)),
                 laplaceUpgrade: true,
                 refundable: true
@@ -809,23 +792,18 @@ var init = () => {
             }
         }
 
-        unlock(){
-            if(systems[0].currency >= BigNumber.TEN.pow(1000)){
-                this.isUnlocked = true;
-            }
-            else{
-                let menu = ui.createPopup({
-                    title: "Unlock Condition",
-                    content: ui.createStackLayout({
-                        children: [
-                            ui.createLatexLabel({
-                                text: Utils.getMath("\\rho > 1e1000")
-                            }),
-                        ]
-                    })
-                });
-                    menu.show();
-            }
+        unlockCondition() {
+            return systems[0].currency >= BigNumber.TEN.pow(1000);
+        }
+
+        unlockConditionLatex() {
+            return `\\rho > 1e1000`;
+        }
+
+        rewardsList() {
+            return [
+                `Unlock the terms: $\\Omega$, $\\omega_t$, $\\omega_s$`
+            ];
         }
 
         isCleared(){
@@ -877,39 +855,26 @@ var init = () => {
             }
             return result;
         }
-        viewReward(){
-            let menu = ui.createPopup({
-                title: "Reward",
-                content: ui.createStackLayout({
-                    children: [
-                        ui.createLatexLabel({
-                            text: Utils.getMath("\\text{Unlock the terms: \\Omega, \\omega_t, \\omega_s}"),
-                        })
-                    ]
-                })
-            })
-            menu.show();
-        }
 
         getInternalState() {
             return JSON.stringify({
                 t: `${this.t}`,
-                q: `${this.q}`,
+                q: `${this.q.toBase64String()}`,
                 isUnlocked: `${this.isUnlocked}`,
-                currency: `${this.currency}`,
-                laplaceCurrency: `${this.laplaceCurrency}`,
-                maxRho: `${this.maxRho}`
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
             if(values.t) { this.t = parseFloat(values.t); }
-            if(values.q) { this.q = parseBigNumber(values.q); }
+            if(values.q) { this.q = parseBigNumBSF(values.q); }
             if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
-            if(values.currency) this.currency = parseBigNumber(values.currency);
-            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumber(values.laplaceCurrency);
-            if(values.maxRho) this.maxRho = parseBigNumber(values.maxRho);
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
         }
 
         processPublish(){
@@ -956,14 +921,14 @@ var init = () => {
             this.c3 = {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_3 = " + this.getC3(this.c3.upgrade.level) + "c_{3s}"),
-                info: (amount) => Utils.getMath("c_3 =" + this.getC3(this.c3.upgrade.level) * this.getC3S(this.c3s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level) ** 2, "c_3 =" + this.getC3(this.c3.upgrade.level + amount) ** 2),
                 costModel: new ExponentialCost(50, Math.log2(1.8)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level) + "c_1"),
-                info: (amount) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level) * this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level) ** 2, "c_{1s} =" + this.getC1S(this.c1s.upgrade.level + amount) ** 2),
                 costModel: new ExponentialCost(50, Math.log2(1.8)),
                 laplaceUpgrade: true
             }
@@ -971,7 +936,7 @@ var init = () => {
             this.c2s = {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level) + "c_2"),
-                info: (amount) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level) * this.getC2(this.c2.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level) ** 2, "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount) ** 2),
                 costModel: new FirstFreeCost(new ExponentialCost(11, Math.log2(3))),
                 laplaceUpgrade: true    
             }
@@ -979,8 +944,7 @@ var init = () => {
             this.c3s = {
                 internalId: 6,
                 description: (_) => Utils.getMath("c_{3s} = 2^{" + this.c3s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{3s} = " + this.getC3S(this.c3s.upgrade.level), 
-                "c_{3s} = " + this.getC3S(this.c3s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{3s} = " + this.getC3S(this.c3s.upgrade.level), "c_{3s} = " + this.getC3S(this.c3s.upgrade.level + amount)),
                 costModel: new ExponentialCost(100, Math.log2(6.25)),
                 laplaceUpgrade: true    
             }
@@ -1040,23 +1004,19 @@ var init = () => {
             }
         }
 
-        unlock(){
-            if(systems[0].currency >= BigNumber.TEN.pow(2100)){
-                this.isUnlocked = true;
-            }
-            else{
-                let menu = ui.createPopup({
-                    title: "Unlock Condition",
-                    content: ui.createStackLayout({
-                        children: [
-                            ui.createLatexLabel({
-                                text: Utils.getMath("\\rho > 1e2100")
-                            }),
-                        ]
-                    })
-                });
-                    menu.show();
-            }
+        unlockCondition() {
+            return systems[0].currency >= BigNumber.TEN.pow(2100);
+        }
+
+        unlockConditionLatex() {
+            return `\\rho > 1e2100`;
+        }
+
+        rewardsList() {
+            return [
+                `Increases $\\Omega$ exponent (t domain only).`,
+                `$\\Omega \\rightarrow \\Omega ^{1 + \\frac{\\log_{10}{(1+t)}}{375}}$`,
+            ];
         }
 
         isCleared(){
@@ -1107,43 +1067,26 @@ var init = () => {
             }
             return result;
         }
-        viewReward(){
-            let menu = ui.createPopup({
-                title: "Reward",
-                content: ui.createStackLayout({
-                    children: [
-                        ui.createLatexLabel({
-                            text: Utils.getMath("\\begin{matrix} \
-                            \\\\ \\text{Increases \\Omega \\ exponent (t domain only).} \
-                            \\\\ \\Omega \\rightarrow \\Omega ^{1 + \\frac{\\log_{10}{(1+t)}}{375}} \
-                            \\end{matrix}"),
-                            fontSize: 16
-                        })
-                    ]
-                })
-            })
-            menu.show();
-        }
 
         getInternalState() {
             return JSON.stringify({
                 t: `${this.t}`,
-                q: `${this.q}`,
+                q: `${this.q.toBase64String()}`,
                 isUnlocked: `${this.isUnlocked}`,
-                currency: `${this.currency}`,
-                laplaceCurrency: `${this.laplaceCurrency}`,
-                maxRho: `${this.maxRho}`
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
             if(values.t) { this.t = parseFloat(values.t); }
-            if(values.q) { this.q = parseBigNumber(values.q); }
+            if(values.q) { this.q = parseBigNumBSF(values.q); }
             if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
-            if(values.currency) this.currency = parseBigNumber(values.currency);
-            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumber(values.laplaceCurrency);
-            if(values.maxRho) this.maxRho = parseBigNumber(values.maxRho);
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
         }
 
         processPublish(){
@@ -1215,7 +1158,7 @@ var init = () => {
             this.lambda = {
                 internalId: 7,
                 description: (_) => Utils.getMath("\\lambda = " + this.calculateLambdaBase() + "^{" + (this.lambda.upgrade.level)+ "}"),
-                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), "\\lambda_{s} = " + this.getLambda(this.lambda.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), "\\lambda = " + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new CompositeCost(36, new ExponentialCost(1e5, Math.log2(1e5)), new SuperExponentialCost(1e185, 1e5, 30).parseCustomCost()),
                 isSuperExponentialCost: true,
                 laplaceUpgrade: true,
@@ -1238,17 +1181,15 @@ var init = () => {
             }
             this.omegaT = {
                 internalId: 10,
-                description: (_) => Utils.getMath("\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level)),
-                info: (amount) => Utils.getMathTo("\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level),
-                "\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
+                description: (_) => Utils.getMath("\\omega_t = 2^{" + this.omegaT.upgrade.level + " / 10}"),
+                info: (amount) => Utils.getMathTo("\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
                 costModel: new ExponentialCost(BigNumber.TEN.pow(1400), Math.log2(16)),
                 laplaceUpgrade: false,
             }
             this.omegaS = {
                 internalId: 11,
                 description: (_) => Utils.getMath("\\omega_s = 2^{" + this.omegaS.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level),
-                "\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
                 costModel: new ExponentialCost(BigNumber.TEN.pow(210), Math.log2(1e4)),
                 laplaceUpgrade: true,
             }
@@ -1318,25 +1259,31 @@ var init = () => {
                 this.currency += bonus * this.getOmega().pow(1 + isChallengeCleared[3] * (1 + this.t).log10() / 450)
                 * this.getLambda(this.lambda.upgrade.level).pow(1 + this.lambdaExponent.upgrade.level * 0.05) * this.getC1(this.c1.upgrade.level).pow(1 + c1Exponent.level * 0.05) * this.getC2(this.c2.upgrade.level) * this.q * dt;
             }
+
+            systems.forEach(system => {
+                if (system.unlockCondition !== undefined && !system.isUnlocked) {
+                    system.isUnlocked = system.unlockCondition();
+                }
+            })
         }
 
         getInternalState() {
             return JSON.stringify({
-                s: `${this.s}`,
-                t: `${this.t}`,
-                q: `${this.q}`,
-                currency: `${this.currency}`,
-                laplaceCurrency: `${this.laplaceCurrency}`
+                s: `${this.s.toBase64String()}`,
+                t: `${this.t.toBase64String()}`,
+                q: `${this.q.toBase64String()}`,
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
-            if(values.s) this.s = parseBigNumber(values.s);
-            if(values.t) this.t = parseBigNumber(values.t);
-            if(values.q) this.q = parseBigNumber(values.q)
-            if(values.currency) this.currency = parseBigNumber(values.currency);
-            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumber(values.laplaceCurrency);
+            if(values.s) this.s = parseBigNumBSF(values.s);
+            if(values.t) this.t = parseBigNumBSF(values.t);
+            if(values.q) this.q = parseBigNumBSF(values.q)
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
         }
 
         primaryEquation() {
@@ -1344,7 +1291,7 @@ var init = () => {
             let c1ExponentText = (c1Exponent.level > 0) ? "^{" + (1 + c1Exponent.level * 0.05).toString() + "}" : "";
             let lambdaExponentText = (this.lambda.upgrade.level > 0) ? "^{" + (1 + this.lambdaExponent.upgrade.level * 0.05).toFixed(2) + "}" : "";
             let omegaExponentText = isChallengeCleared[3] == 1? "^{" + (1 + isChallengeCleared[3] * (1 + this.t).log10() / 450).toNumber().toFixed(2) + "}" : "";
-            let piExponentText = (0.1 + piExponent.level * 0.1).toString()
+            let piExponentText = (0.1 + piExponent.level * 0.1).toFixed(1)
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} "  + c1ExponentText + " c_{2} " + (laplaceTransformUnlock.level > 0? "\\lambda" + lambdaExponentText : "")  + " q_t";
@@ -1429,7 +1376,7 @@ var updateAvailability = () => {
     systems[3].resetT.isAvailable = activeSystemId == 3;
     systems[3].resetC1SandC2S.isAvailable = activeSystemId == 3;
     systems[4].resetT.isAvailable = activeSystemId == 4;
-    challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 3;
+    challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
 }
 
 /**
@@ -1515,7 +1462,7 @@ var getCurrencyFromTau = (tau) => [tau.max(BigNumber.ONE).pow(1 / tauExponent), 
  * A good place to reset your internal state.
  */
 var postPublish = () => {
-    laplaceActive = false;
+    changeLaplace(false, true);
     systems[activeSystemId].processPublish()
     theory.invalidateSecondaryEquation();
 };
@@ -1566,49 +1513,84 @@ var setInternalState = (state) => {
             theory.invalidateTertiaryEquation();
         }
         if('completedChallenges' in values) isChallengeCleared = values.completedChallenges;
-        if('laplaceActive' in values) { laplaceActive = values.laplaceActive; laplaceButton.text = !laplaceActive ? "Apply Laplace Transform" : "Invert Laplace Transform"; }
-        if('timer') timer = parseFloat(values.timer);
-        if('tDomainTime' in values) { tDomainTime = parseInt(values.tDomainTime); tDomainSlider.value = tDomainTime; }
-        if('sDomainTime' in values) { sDomainTime = parseInt(values.sDomainTime); sDomainSlider.value = sDomainTime; }
-        if('automationEnabled' in values) { automationEnabled = values.automationEnabled == true; autoLaplaceToggle.isToggled = automationEnabled; }
+        if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
+        if('timer' in values) timer = parseFloat(values.timer);
+        if('tDomainTime' in values) {
+            tDomainTime = parseInt(values.tDomainTime);
+            tDomainSlider.value = tDomainTime;
+        }
+        if('sDomainTime' in values) {
+            sDomainTime = parseInt(values.sDomainTime);
+            sDomainSlider.value = sDomainTime;
+        }
+        if('automationEnabled' in values) {
+            automationEnabled = values.automationEnabled === true;
+            autoLaplaceToggle.isToggled = automationEnabled;
+        }
     }
 };
+
+// UI Sliders
+var tDomainSlider = ui.createSlider({
+    value: tDomainTime,
+    minimum: 1,
+    maximum: 60,
+    onValueChanged: () => {
+        tDomainTime = Math.round(tDomainSlider.value)
+    }
+}); 
+var sDomainSlider = ui.createSlider({
+    value: sDomainTime,
+    minimum: 1,
+    maximum: 60,
+    onValueChanged: () => {
+        sDomainTime = Math.round(sDomainSlider.value)
+    }
+});
+
+var autoLaplaceToggle = ui.createSwitch({
+    isToggled: automationEnabled,
+    onToggled: () => {
+        automationEnabled = autoLaplaceToggle.isToggled;
+        timer = 0;
+    }
+});
 
 // UI
 
 var laplaceButton = ui.createButton({
     text: !laplaceActive ? "Apply Laplace Transform" : "Invert Laplace Transform",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
     onClicked: () => {
-        laplaceActive = !laplaceActive
-        laplaceButton.text = !laplaceActive ? "Apply Laplace Transform" : "Invert Laplace Transform"
-        updateAvailability()
+        changeLaplace(!laplaceActive);
+        updateAvailability();
     },
-    row: 1,
-    column: 0
-}
-);
+    column: 0,
+});
 
 var challengeMenuButton = ui.createButton({
     text: "Assignments",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
     onClicked: () => {
         let challengeMenu = createChallengeMenu();
         challengeMenu.show();
     },
-    row: 1,
-    column: 1
-}
-);
+    column: 1,
+});
 
 var handInButton = ui.createButton({
     text: "Hand-In",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
     onClicked: () => { 
         let menu = challengeCompletionMenu();
         menu.show();
     },
     isVisible: () => activeSystemId != 0,
-    row:1,
-    column:1
-})
+    column: 1,
+});
 
 
 var startChallenge = (challengeId) => {
@@ -1623,72 +1605,262 @@ var startChallenge = (challengeId) => {
 }
 
 var laplaceAutomationMenu = ui.createPopup({
-        title: "Automated Laplace Transform Settings",
+    isPeekable: true,
+    title: "Automated Laplace Transform Settings",
+    content: ui.createStackLayout({
+        children: [
+           ui.createLabel({
+                text: "Time in t domain"
+            }),
+            ui.createLatexLabel({
+                text: () => Utils.getMath(tDomainTime + " \\text{ mins}")
+            }),
+            tDomainSlider,
+            ui.createLabel({
+                text: "Time in s domain"
+            }),
+            ui.createLatexLabel({
+                text: () => Utils.getMath(sDomainTime + " \\text{ mins}")
+            }),
+            sDomainSlider,
+            ui.createGrid({
+                columnDefinitions: ["1*", "1*"],
+                rowSpacing: 0,
+                columnSpacing: 0,
+                children: [
+                    ui.createGrid({
+                        row: 0, column: 0,
+                        padding: new Thickness(0),
+                        margin: new Thickness(0),
+                        children: [
+                            ui.createLabel({
+                                row: 0, column: 0,
+                                horizontalTextAlignment: TextAlignment.START,
+                                verticalTextAlignment: TextAlignment.END,
+                                text: "Automation Switch",
+                            }),
+                            ui.createGrid({
+                                row: 1, column: 0,
+                                children: [
+                                    autoLaplaceToggle,
+                                    ui.createFrame({
+                                        padding: new Thickness(0),
+                                        margin: new Thickness(0),
+                                        opacity: 0.5,
+                                        inputTransparent: true,
+                                        backgroundColor: Color.LIGHT_BACKGROUND,
+                                        borderColor: Color.LIGHT_BACKGROUND,
+                                        isVisible: () => !automationEnabled,
+                                    }),
+                                ],
+                            }),
+                        ],
+                    }),
+
+                    ui.createGrid({
+                        row: 0, column: 1,
+                        padding: new Thickness(0),
+                        margin: new Thickness(0),
+                        children: [
+                            ui.createLabel({
+                                row: 0, column: 0,
+                                horizontalTextAlignment: TextAlignment.END,
+                                verticalTextAlignment: TextAlignment.END,
+                                text: "Time until next swap",
+                            }),
+                            ui.createLabel({
+                                row: 1, column: 0,
+                                horizontalTextAlignment: TextAlignment.END,
+                                verticalTextAlignment: TextAlignment.CENTER,
+                                text: () => {
+                                    if (!laplaceActive) {
+                                        return `${getTimeString(timer)} / ${getTimeString(tDomainTime * 60)}`;
+                                    } else {
+                                        return `${getTimeString(timer)} / ${getTimeString(sDomainTime * 60)}`;
+                                    }
+                                },
+                            }),
+                        ],
+                    }),
+                    ui.createBox({
+                        row: 0, column: 1,
+                        margin: new Thickness(0),
+                        opacity: 0.5,
+                        color: Color.LIGHT_BACKGROUND,
+                        isVisible: () => !automationEnabled,
+                    }),
+                ],
+            }),
+        ]
+    })
+});
+
+var createChallengePlayPopup = (parent, i) => {
+    var challenge = systems[i];
+    var isCompleted = challenge.maxRho >= challenge.goal;
+
+    let menu;
+    let grid = ui.createGrid({
+        children: [
+            ui.createButton({
+                column: 0,
+                text: "Yes",
+                onClicked: () => {
+                    if (theory.canPublish) {
+                        theory.publish();
+                    }
+                    startChallenge(i);
+                    parent.hide();
+                    menu.hide();
+                },
+            }),
+            ui.createButton({
+                column: 1,
+                text: "No",
+                onClicked: () => {
+                    menu.hide();
+                },
+            }),
+        ]
+    });
+
+    let children = [];
+    children.push(ui.createLatexLabel({
+        text: `Starting an assignment will force-publish if possible or reset current publication.`,
+        horizontalTextAlignment: TextAlignment.CENTER,
+        margin: new Thickness(0, 0, 0, isCompleted ? 10 : 20),
+    }));
+    if (isCompleted) {
+        let rewardsList = [];
+        challenge.rewardsList().forEach(reward => {
+            rewardsList.push(ui.createLatexLabel({
+                text: reward,
+                fontSize: 11,
+            }));
+        });
+        children.push(ui.createLatexLabel({
+            text: `Current rewards:`,
+            horizontalTextAlignment: TextAlignment.CENTER,
+        }));
+        children.push(ui.createStackLayout({
+            children: rewardsList,
+            margin: new Thickness(0, 0, 0, 20),
+        }));
+    }
+    children.push(ui.createLatexLabel({
+        text: `Do you want to continue?`,
+        horizontalTextAlignment: TextAlignment.CENTER,
+        margin: new Thickness(0, 0, 0, 10),
+    }));
+    
+    menu = ui.createPopup({
+        title: `${challenge.name}`,
         content: ui.createStackLayout({
             children: [
-                ui.createLabel({
-                    text: "Time in t domain"
-                }),
-                ui.createLatexLabel({
-                    text: () => Utils.getMath(tDomainTime + " \\text{ mins}")
-                }),
-                tDomainSlider,
-                ui.createLabel({
-                    text: "Time in s domain"
-                }),
-                ui.createLatexLabel({
-                    text: () => Utils.getMath(sDomainTime + " \\text{ \mins}")
-                }),
-                sDomainSlider,
-                ui.createLabel({
-                    text: "Automation Switch"
-                }),
-                autoLaplaceToggle
+                ...children,
+                grid,
             ]
         })
-    })
+    });
+    return menu;
+};
+
 var createChallengeMenu = () => {
     let menu = ui.createPopup({
+        isPeekable: true,
         title: "Assignments",
     })
 
     challengeGrid = []
     for (let i = 1; i < systems.length; i++){
-        if (systems[i].isUnlocked){
-            challengeGrid.push(
-                ui.createGrid({
-                    columnDefinitions: ["auto", "15*", "auto"],
-                    rowDefinitions: ["auto", "auto", "auto"],
-                    columnSpacing: 10,
-                    rowSpacing: 5,
-                    backgroundColor: i % 2 == 1? Color.DARK_BACKGROUND : Color.LIGHT_BACKGROUND,
-                    children: [
-                        ui.createLatexLabel({text: Utils.getMath("\\begin{matrix} \\text{Assignment "+ i + "} \\\\ \\text{" + systems[i].name + "} \\\\ \\text{max } \\rho = " + systems[i].maxRho.toString() + "\\end{matrix}"), verticalTextAlignment: TextAlignment.CENTER, horizontalOptions: LayoutOptions.CENTER, verticalOptions: LayoutOptions.CENTER, row: i-1, column: 0}),
-                        ui.createButton({text: "Start", onClicked: () => { startChallenge(i); menu.hide();}, horizontalOptions: LayoutOptions.CENTER, verticalOptions: LayoutOptions.CENTER, row: i - 1, column: 1 }),
-                        ui.createButton({text: "Reward", onClicked: () => { systems[i].viewReward()}, horizontalOptions: LayoutOptions.CENTER, verticalOptions: LayoutOptions.CENTER, row: i - 1, column: 2}), 
-                    ]
-                })
-            )
-        }
-        else{
-            challengeGrid.push(
-                ui.createGrid({
-                    columnDefinitions: ["20*", "15*", "auto"],
-                    rowDefinitions: ["auto", "auto", "auto"],
-                    columnSpacing: 10,
-                    rowSpacing: 5,
-                    backgroundColor: i % 2 == 1? Color.DARK_BACKGROUND : Color.LIGHT_BACKGROUND,
-                    children: [
-                        ui.createLatexLabel({text: Utils.getMath("\\text{Assignment "+ i + " locked}"), horizontalOptions: LayoutOptions.CENTER, verticalOptions: LayoutOptions.CENTER, row: i - 1, column: 0}),
-                        ui.createButton({text: "Unlock", onClicked: () => { menu.hide(); systems[i].unlock(); }, horizontalOptions: LayoutOptions.CENTER, verticalOptions: LayoutOptions.CENTER, row: i - 1, column: 1 })
-                    ]
-                })
-            )
-        }
+        let title = ui.createLatexLabel({
+            row: 0,
+            text: () => {
+                if (i > 1 && !systems[i - 1].isUnlocked) {
+                    return `???`;
+                }
+
+                return `${systems[i].name}`;
+            },
+            fontSize: 12,
+            horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
+            verticalOptions: LayoutOptions.END,
+        });
+
+        let progress = ui.createLatexLabel({
+            row: 1,
+            text: () => {
+                let progressText = `\\max{\\rho} = `;
+                if (systems[i].maxRho >= systems[i].goal) {
+                    progressText += `${systems[i].goal} \\quad (${BigNumber.from(systems[i].maxRho).toString(2)})`;
+                } else {
+                    progressText += BigNumber.from(systems[i].maxRho).toString(2);
+                }
+
+                if (!systems[i].isUnlocked) {
+                    progressText = `\\text{Locked}`;
+                    if (i > 1 && systems[i - 1].isUnlocked) {
+                        progressText += `\\text{: } ${systems[i].unlockConditionLatex()}`;
+                    }
+                }
+
+                return Utils.getMath(progressText);
+            },
+            textColor: Color.TEXT_MEDIUM,
+            fontSize: 10,
+            horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
+            verticalOptions: LayoutOptions.END,
+        });
+
+        let grid = ui.createGrid({
+            rowDefinitions: ["*", "*"],
+            rowSpacing: 0,
+            children: [
+                ui.createFrame({
+                    row: 0,
+                    borderColor: Color.TRANSPARENT,
+                    backgroundColor: Color.TRANSPARENT,
+                    content: title,
+                }),
+                ui.createFrame({
+                    row: 1,
+                    borderColor: Color.TRANSPARENT,
+                    backgroundColor: Color.TRANSPARENT,
+                    content: progress,
+                    margin: new Thickness(0, 0, 0, 2),
+                }),
+            ]
+        });
+
+        challengeGrid.push(ui.createFrame({
+            heightRequest: 40,
+            padding: new Thickness(0, 3, 0, 3),
+            content: grid,
+            onTouched: (e) => {
+                if (e.type.isReleased() && systems[i].isUnlocked) {
+                    createChallengePlayPopup(menu, i).show();
+                }
+            },
+        }));
     }
 
     menu.content = ui.createStackLayout({
-        children: challengeGrid
+        children: [
+            ui.createBox({
+                heightRequest: 2,
+            }),
+            ui.createFrame({
+                padding: new Thickness(10),
+                content: ui.createScrollView({
+                    content: ui.createStackLayout({
+                        spacing: 5,
+                        children: [
+                            ...challengeGrid
+                        ],
+                    }),
+                }),
+            }),
+        ]
     })
 
     return menu;
@@ -1745,9 +1917,17 @@ var alwaysShowRefundButtons = ()  => {
     return false;
 }
 
+var changeLaplace = (value, force = false) => {
+    if (!force && laplaceActive === value) return;
+
+    laplaceActive = value;
+    laplaceButton.text = !value ? "Apply Laplace Transform" : "Invert Laplace Transform";
+    timer = 0;
+}
+
 var canResetStage = () => activeSystemId != 0;
 var resetStage = () => {
-    laplaceActive = false;
+    changeLaplace(false, true);
     systems[activeSystemId].processPublish(); 
 }
 
@@ -1756,27 +1936,33 @@ var getEquationOverlay = () => {
       columnDefinitions: ["1*", "3*", "1*"],
       columnSpacing: 0,
       children: [
-        ui.createImage({
-            useTint: true,
-            source: ImageSource.SETTINGS,
-            row:0,
-            column:0,
-            widthRequest: getImageSize(ui.screenWidth),
-            heightRequest: getImageSize(ui.screenWidth), 
+        ui.createFrame({
+            row: 0,
+            column: 0,
+            margin: new Thickness(3),
+            padding: new Thickness(3),
+            widthRequest: getImageSize(ui.screenWidth) / 1.2,
+            heightRequest: getImageSize(ui.screenWidth) / 1.2,
             horizontalOptions: LayoutOptions.START,
-            verticalOptions: LayoutOptions.START,   
-            aspect: Aspect.ASPECT_FILL,
+            verticalOptions: LayoutOptions.START,
+            backgroundColor: Color.TRANSPARENT,
+            borderColor: Color.TRANSPARENT,
+            content: ui.createImage({
+                source: ImageSource.SETTINGS,
+                aspect: Aspect.ASPECT_FIT,
+                useTint: true,
+            }),
             onTouched: (e) => {
                 if (e.type.isReleased()) {
-                  if (activeSystemId == 1){
-                    systems[1].menu.show();
-                  }
-                  else {
-                    laplaceAutomationMenu.show();
-                  }
+                    if (activeSystemId == 1){
+                        systems[1].menu.show();
+                    }
+                    else {
+                        laplaceAutomationMenu.show();
+                    }
                 }
-              },
-            isVisible: () => activeSystemId == 0 && isChallengeCleared[0] == 1 || activeSystemId == 1    
+            },
+            isVisible: () => activeSystemId == 0 && isChallengeCleared[0] == 1 || activeSystemId == 1,
         }),
         ui.createFrame({
             isVisible: () => activeSystemId != 0,
@@ -1798,37 +1984,49 @@ var getCurrencyBarDelegate = () => {
     challengeMenuButton.isVisible = () => activeSystemId == 0 && challengeUnlock.level > 0;
     laplaceButton.isVisible = () => laplaceTransformUnlock.level > 0;
     currencyBar = ui.createGrid({
-        columnDefinitions: ["20*", "30*", "auto"],
+        margin: new Thickness(0, 3, 0, 0),
+        rowDefinitions: ["auto", "auto", "auto"],
         children: [
-            currencyBarTau = ui.createLatexLabel({
-                text: () => Utils.getMath(theory.tau + theory.latexSymbol),
+            ui.createStackLayout({
                 row: 0,
-                column: 0,
-                horizontalTextAlignment: TextAlignment.CENTER,
-                horizontalOptions: LayoutOptions.CENTER,
-                verticalOptions: LayoutOptions.CENTER,
+                horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+                orientation: StackOrientation.HORIZONTAL,
+                children: [
+                    currencyBarTau = ui.createLatexLabel({
+                        fontSize: 11,
+                        horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
+                        text: () => theory.tau + `$${theory.latexSymbol}$`,
+                    }),
+                    currencyBarCurrency = ui.createLatexLabel({
+                        fontSize: 11,
+                        horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
+                        text: () => currency.value.toString() + "$\\rho$",
+                    }),
+                    laplaceCurrencyBarCurrency = ui.createLatexLabel({
+                        fontSize: 11,
+                        horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
+                        text: () => laplaceCurrency.value.toString() + "$\\Lambda$",
+                        isVisible: () => laplaceTransformUnlock.level > 0
+                    }),
+                ]
             }),
-            currencyBarCurrency = ui.createLatexLabel({
-                text: () => Utils.getMath(currency.value.toString() + "\\rho"),
-                row: 0,
-                column: 1,
-                horizontalTextAlignment: TextAlignment.CENTER,
-                horizontalOptions: LayoutOptions.CENTER,
-                verticalOptions: LayoutOptions.CENTER,
+            ui.createGrid({
+                row: 1,
+                columnDefinitions: ["*", "*"],
+                columnSpacing: 0,
+                horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+                children: [
+                    laplaceButton,
+                    challengeMenuButton,
+                    handInButton,
+                ],
+                isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
-            laplaceCurrencyBarCurrency = ui.createLatexLabel({
-                text: () => Utils.getMath(laplaceCurrency.value.toString() + "\\Lambda"),
-                row: 0,
-                column: 2,
-                horizontalTextAlignment: TextAlignment.CENTER,
-                horizontalOptions: LayoutOptions.CENTER,
-                verticalOptions: LayoutOptions.CENTER,
-                isVisible: () => laplaceTransformUnlock.level > 0
-            }),
-            laplaceButton,
-            challengeMenuButton,
-            handInButton
-        ],
+            ui.createFrame({
+                row: 2,
+                heightRequest: 2,
+            })
+        ]
     });
     return currencyBar;
 }
