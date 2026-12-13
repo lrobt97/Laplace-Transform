@@ -1702,7 +1702,7 @@ var init = () => {
         rewardsList() {
             return [
                 `Bank $\\Phi$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
-                `Each completion banks $0.25 \\cdot (\\min(\\text{dex reached}, 90) / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
+                `Each completion increases $\\log_{10} \\Phi$ by $0.25 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
                 `Current $\\Phi = 10^{${phiDex.toFixed(2)}}$. Revisit after pushing the main game to bank more.`,
             ];
         }
@@ -2346,15 +2346,15 @@ var laplaceAutomationMenu = ui.createPopup({
     title: "Automated Laplace Transform Settings",
     content: ui.createStackLayout({
         children: [
-           ui.createLabel({
-                text: "Time in t domain"
+           ui.createLatexLabel({
+                text: "Time in $t$ domain"
             }),
             ui.createLatexLabel({
                 text: () => Utils.getMath(tDomainTime + " \\text{ mins}")
             }),
             tDomainSlider,
-            ui.createLabel({
-                text: "Time in s domain"
+            ui.createLatexLabel({
+                text: "Time in $s$ domain"
             }),
             ui.createLatexLabel({
                 text: () => Utils.getMath(sDomainTime + " \\text{ mins}")
