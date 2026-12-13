@@ -166,7 +166,7 @@ var init = () => {
 
     {
         resonanceCapUpgrade = theory.createPermanentUpgrade(5, currency,
-            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e500)));
+            new ExponentialCost(BigNumber.TEN.pow(3300), 500 / Math.log10(2)));
         resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 2 and impulse swing proportionally";
         resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + "\\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
