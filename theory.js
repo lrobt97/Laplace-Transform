@@ -1562,7 +1562,7 @@ var init = () => {
             let dt = elapsedTime;
             if (laplaceActive){
                 // L{delta(t)} = 1: constant Lambda production.
-                this.laplaceCurrency += BigNumber.from(10 * Math.pow(2, this.tBoost.upgrade.level)) * this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2) * dt;
+                this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level) * 10 * dt;
             }
             else{
                 this.phase += this.getOmega() * dt;
