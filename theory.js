@@ -2141,7 +2141,8 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
-var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right) \\text{ (exponent 2.21 past }\\tau = 10^{100}\\text{)}";
+var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)"
+    + (isChallengeCleared[6] ? " \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.008 + 0.0005x}" : "");
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
