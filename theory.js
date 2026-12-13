@@ -2579,6 +2579,18 @@ var createChallengeMenu = () => {
             onClicked: () => {
                 if (systems[index].isUnlocked) {
                     createChallengePlayPopup(menu, index).show();
+                } else {
+                    ui.createPopup({
+                        isPeekable: true,
+                        title: (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name,
+                        content: ui.createStackLayout({
+                            spacing: 8,
+                            children: [
+                                ui.createLatexLabel({ text: "Locked. Unlock condition:" }),
+                                ui.createLatexLabel({ text: () => Utils.getMath(systems[index].unlockConditionLatex()) }),
+                            ]
+                        })
+                    }).show();
                 }
             },
         }));
