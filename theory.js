@@ -2854,7 +2854,6 @@ var getCurrencyBarDelegate = () => {
             ui.createGrid({
                 row: 1,
                 columnDefinitions: ["*", "*"],
-                rowDefinitions: ["auto", "auto"],
                 columnSpacing: 0,
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
                 children: [
