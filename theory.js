@@ -2364,6 +2364,7 @@ var laplaceButton = ui.createButton({
         updateAvailability();
     },
     column: 0,
+    row: 0,
 });
 
 var resonanceMenu = ui.createPopup({
@@ -2391,6 +2392,7 @@ var resonanceButton = ui.createButton({
     onClicked: () => resonanceMenu.show(),
     isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
     column: 0,
+    row: 1,
 });
 
 var tauInfoMenu = ui.createPopup({
@@ -2849,6 +2851,7 @@ var getCurrencyBarDelegate = () => {
             ui.createGrid({
                 row: 1,
                 columnDefinitions: ["*", "*"],
+                rowDefinitions: ["auto", "auto"],
                 columnSpacing: 0,
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
                 children: [
