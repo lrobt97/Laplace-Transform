@@ -1314,7 +1314,7 @@ var init = () => {
 
         rewardsList() {
             let rewards = [
-                `Each completion decreases $\\alpha$ by 0.1 (minimum -1), making $q_t$ grow slower.`,
+                `Completions: ${getConvolutionCompletions()}/10. Each completion decreases $\\alpha$ by 0.1 (minimum -1), making $q_t$ grow slower.`,
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
@@ -2573,7 +2573,8 @@ var createChallengeMenu = () => {
                 if (!systems[index].isUnlocked) {
                     return name + " - Locked";
                 }
-                return name + " - max rho " + BigNumber.from(systems[index].maxRho).toString(2)
+                return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
+                    + " - max rho " + BigNumber.from(systems[index].maxRho).toString(2)
                     + " / " + systems[index].goal.toString(2);
             },
             onClicked: () => {
