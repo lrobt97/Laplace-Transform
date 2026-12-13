@@ -1247,7 +1247,7 @@ var init = () => {
             this.lambda = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = 1 + " + this.lambda.upgrade.level + "/10"),
-                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda=" + this.getLambda(this.lambda.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda =" + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new ExponentialCost(100, Math.log2(4)),
                 laplaceUpgrade: true
             }
@@ -1489,14 +1489,14 @@ var init = () => {
             this.omega = {
                 internalId: 5,
                 description: (_) => Utils.getMath("\\omega = 0.9^{" + this.omega.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\omega =" + this.getOmega(this.omega.upgrade.level).toFixed(2), "\\omega=" + this.getOmega(this.omega.upgrade.level + amount).toFixed(2)),
+                info: (amount) => Utils.getMathTo("\\omega =" + this.getOmega(this.omega.upgrade.level).toFixed(2), "\\omega =" + this.getOmega(this.omega.upgrade.level + amount).toFixed(2)),
                 costModel: new ExponentialCost(100, Math.log2(3)),
                 laplaceUpgrade: true
             }
             this.damping = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\gamma = 0.1 \\cdot 0.9^{" + this.damping.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\gamma =" + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma=" + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
+                info: (amount) => Utils.getMathTo("\\gamma =" + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma =" + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
                 costModel: new ExponentialCost(1000, Math.log2(3)),
                 laplaceUpgrade: true
             }
@@ -1522,7 +1522,7 @@ var init = () => {
             this.tBoost = {
                 internalId: 9,
                 description: (_) => Utils.getMath("\\lambda = 2^{" + this.tBoost.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\lambda =" + Math.pow(2, this.tBoost.upgrade.level), "\\lambda=" + Math.pow(2, this.tBoost.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda =" + Math.pow(2, this.tBoost.upgrade.level), "\\lambda =" + Math.pow(2, this.tBoost.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(50)),
                 laplaceUpgrade: false
             }
