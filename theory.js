@@ -738,7 +738,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString();
+                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
             }
             return result;
         }
@@ -783,7 +783,7 @@ var init = () => {
             this.currency = BigNumber.ZERO;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.TEN.pow(0);
-            this.goal = BigNumber.from(1e20);
+            this.goal = BigNumber.from(1e18);
 
             this.omegaT = {
                 internalId: 1,
@@ -826,16 +826,14 @@ var init = () => {
             }
 
             this.resetT = theory.createSingularUpgrade(this.systemId * 100 + 8, laplaceCurrency,
-                new ExponentialCost(1e6, Math.log2(1e6)))
+                new FreeCost())
             {
                 this.resetT.description = Utils.getMath("t \\leftarrow 0");
                 this.resetT.info = Utils.getMath("t \\leftarrow 0");
                 this.resetT.bought = (_) => {
-                    this.laplaceCurrency -= this.resetT.cost.getCost(
-                        this.resetT.level - 1
-                    )
                      this.t = 0;
                      this.q = BigNumber.ZERO;
+                     this.resetT.level = 0;
                 }
 
             }
@@ -878,7 +876,7 @@ var init = () => {
             }
             else{
                 this.t += dt;
-                this.q += this.calculateFactor() * dt;
+                this.q = (this.q + this.calculateFactor() * dt).min(BigNumber.from(50));
                 this.currency += this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level) * BigNumber.PI.pow(-1 * this.q) * dt
             }
 
@@ -946,7 +944,7 @@ var init = () => {
                 result += ", \\ s = " + this.getS().toString() + ", \\ q_s = " + this.getQS().toString() + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(8);
             }
             else{
-                result += ", \\ q_t = " + this.q.toString();
+                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
             }
             return result;
         }
@@ -1158,7 +1156,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString();
+                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
             }
             return result;
         }
@@ -1367,7 +1365,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString();
+                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
             }
             return result;
         }
