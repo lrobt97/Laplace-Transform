@@ -1352,7 +1352,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\Pi^{0.008} \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} c_{1s} c_{2s}^2 \\lambda q_t" + (getConvolutionCompletions() > 0 ? " \\Pi^{0.008}" : "") + " \\\\";
                 result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
             }
             else {
