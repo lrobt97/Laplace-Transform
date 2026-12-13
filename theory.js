@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.0-test-sped-up";
+var version = "1.6.1-test-sped-up";
 var currency;
 var laplaceActive = false;
 var activeSystemId = 0;
