@@ -1977,11 +1977,11 @@ var init = () => {
         getOmegaT(level) { return BigNumber.from(2).pow(0.1 * level); }
         getOmegaS(level) { return BigNumber.from(2).pow(level); }
         getOmega() { return (this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level)); }
-        tick(elapsedTime, multiplier) {
+        tick(elapsedTime, multiplier, realElapsedTime = elapsedTime) {
             let dt = BigNumber.from(elapsedTime * multiplier);
             let bonus = theory.publicationMultiplier * BigNumber.TEN.pow(getPiStarDex());
             if(automationEnabled){
-                timer += elapsedTime;
+                timer += realElapsedTime;
                 if(laplaceActive && timer / 60 >= sDomainTime){
                     laplaceActive = false;
                     timer = 0;
@@ -1996,8 +1996,8 @@ var init = () => {
                 this.s += this.t * (1 - BigNumber.E.pow(-dt));
                 this.t = this.t * BigNumber.E.pow(-dt);
                 if (isChallengeCleared[5]) {
-                    resonancePhase += getResonanceOmega() * elapsedTime;
-                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * elapsedTime);
+                    resonancePhase += getResonanceOmega() * realElapsedTime;
+                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) resonancePhase %= 2 * Math.PI;
                 }
                 this.laplaceCurrency += bonus.pow(getPiExponent()) * this.getOmega()
@@ -2009,8 +2009,8 @@ var init = () => {
                 this.t += this.getTDot(this.tdot.upgrade.level) * dt;
                 this.q = this.getC3(this.c3.upgrade.level) * (1 - BigNumber.E.pow(-1 * this.t));
                 if (isChallengeCleared[5]) {
-                    resonancePhase += getResonanceOmega() * elapsedTime;
-                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * elapsedTime);
+                    resonancePhase += getResonanceOmega() * realElapsedTime;
+                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) {
                         resonancePhase %= 2 * Math.PI;
                         // Automation unlocks once alpha is maxed; this is
@@ -2154,23 +2154,14 @@ var updateAvailability = () => {
  * @param {number} elapsedTime - Real elapsed time since last tick
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
-var debugTickCount = 0;
-var debugError = "";
-var debugElapsed = 0;
-var debugMultiplier = 0;
 var tick = (elapsedTime, multiplier) => {
-    debugTickCount++;
-    debugElapsed = elapsedTime;
-    debugMultiplier = multiplier;
-    try {
-    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier); // TEST BRANCH: main 1000x, assignments real time
+    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production 1000x, resonance/automation real time
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
     updateAvailability();
     theory.invalidatePrimaryEquation();
     theory.invalidateSecondaryEquation();
     theory.invalidateTertiaryEquation();
-    } catch (e) { debugError = String(e); }
 }
 
 /**
@@ -2194,7 +2185,7 @@ var getSecondaryEquation = () => {
  * @returns {String} LaTeX equation
  */
 var getTertiaryEquation = () => {
-    return systems[activeSystemId].tertiaryEquation() + ", tick=" + debugTickCount + ", dt=" + debugElapsed + ", mult=" + debugMultiplier + ", lap=" + laplaceActive + ", timer=" + timer.toFixed(1) + (debugError ? ", err=" + debugError : "");
+    return systems[activeSystemId].tertiaryEquation();
 };
 
 /**
