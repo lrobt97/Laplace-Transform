@@ -2658,21 +2658,26 @@ var createChallengeMenu = () => {
     let buttons = [];
     for (let i = 1; i < systems.length; i++) {
         const index = i;
-        buttons.push(ui.createButton({
-            heightRequest: 52, cornerRadius: 10, borderWidth: 1,
+        buttons.push(ui.createFrame({
+            cornerRadius: 10, hasShadow: false, heightRequest: 52,
             borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
-            textColor: Color.TEXT, fontSize: 14, margin: new Thickness(0, 3, 0, 3),
-            text: () => {
-                let name = (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name;
-                if (!systems[index].isUnlocked) {
-                    return name + " - Locked";
+            padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
+            content: ui.createLatexLabel({
+                horizontalTextAlignment: TextAlignment.CENTER,
+                verticalTextAlignment: TextAlignment.CENTER,
+                text: () => {
+                    let name = (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name;
+                    if (!systems[index].isUnlocked) {
+                        return "\\text{" + name + " - Locked}";
+                    }
+                    return "\\text{" + name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "") + "} \\quad \\rho_{\\max} = "
+                        + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber(), isChallengeCleared[index - 1] == 1 ? systems[index].goal.log10().toNumber() : 0)).toString(2)
+                        + " / " + systems[index].goal.toString(2)
+                        + (isChallengeCleared[index - 1] == 1 ? " \\quad \\text{- Completed}" : "");
                 }
-                return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
-                    + " - max rho " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber(), isChallengeCleared[index - 1] == 1 ? systems[index].goal.log10().toNumber() : 0)).toString(2)
-                    + " / " + systems[index].goal.toString(2)
-                    + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
-            },
-            onClicked: () => {
+            }),
+            onTouched: (e) => {
+                if (!e.type.isReleased()) return;
                 if (systems[index].isUnlocked) {
                     menu.hide(); createChallengePlayPopup(menu, index).show();
                 } else {
