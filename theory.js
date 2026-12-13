@@ -992,7 +992,7 @@ var init = () => {
             this.currency = BigNumber.ZERO;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.TEN.pow(0);
-            this.goal = BigNumber.from(1e30);
+            this.goal = BigNumber.from(1e20);
 
             this.c1 = {
                 internalId: 1,
