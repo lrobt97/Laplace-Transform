@@ -1495,7 +1495,7 @@ var init = () => {
             }
             this.damping = {
                 internalId: 6,
-                description: (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.9^{" + this.damping.upgrade.level + "}"),
+                description: (_) => Utils.getMath("\\gamma = 0.1 \\cdot 0.9^{" + this.damping.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\gamma =" + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma=" + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
                 costModel: new ExponentialCost(1000, Math.log2(3)),
                 laplaceUpgrade: true
@@ -1523,7 +1523,7 @@ var init = () => {
                 internalId: 9,
                 description: (_) => Utils.getMath("\\lambda = 2^{" + this.tBoost.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\lambda =" + Math.pow(2, this.tBoost.upgrade.level), "\\lambda=" + Math.pow(2, this.tBoost.upgrade.level + amount)),
-                costModel: new ExponentialCost(1000, Math.log2(10)),
+                costModel: new ExponentialCost(1000, Math.log2(50)),
                 laplaceUpgrade: false
             }
 
@@ -1539,8 +1539,8 @@ var init = () => {
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
         getOmega() { return 1; }
-        getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.02 * Math.pow(0.9, level); }
-        getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return 5 + 5 * level; }
+        getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.1 * Math.pow(0.9, level); }
+        getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return Math.min(30, 5 + 5 * level); }
 
         // Resonance: an impulse fired in phase (theta = 0) adds 2 to the
         // amplitude R; firing off phase adds 2*cos(theta), so a badly
@@ -1549,11 +1549,10 @@ var init = () => {
         // There is no passive rho growth: q_t is a train of impulses.
         fireImpulse() {
             if (laplaceActive || activeSystemId != 6) return;
-            this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 2 * Math.cos(this.phase)));
+            this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 1 * Math.cos(this.phase)));
             this.impulses += 1;
             this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level)
-                * Math.pow(2, this.tBoost.upgrade.level)
                 * BigNumber.E.pow(this.amplitude);
             if (this.currency > this.maxRho) this.maxRho = this.currency;
         }
@@ -1598,8 +1597,8 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t = \\lambda\\delta(t) \\\\";
-                result += "\\Delta\\rho = \\lambda c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
+                result += "q_t = \\delta(t) \\\\";
+                result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
