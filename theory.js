@@ -2150,7 +2150,7 @@ var updateAvailability = () => {
     systems[6].fireUpgrade.isAvailable = activeSystemId == 6 && !laplaceActive;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
-    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1;
+    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1 && convolutionAlpha <= -1;
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
