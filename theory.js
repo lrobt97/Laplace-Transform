@@ -2331,6 +2331,40 @@ var resonanceButton = ui.createButton({
     column: 0,
 });
 
+var tauInfoMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Tau and Publication Multiplier",
+    content: ui.createScrollView({
+        heightRequest: 420,
+        content: ui.createStackLayout({
+            spacing: 8,
+            children: [
+                ui.createLatexLabel({ text: () => Utils.getMath("\\tau \\text{ is piecewise in } \\log_{10} \\rho_{\\max}:") }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 0.05 \\log_{10} \\rho \\quad (\\rho \\leq 10^{2000})") }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 100 + (\\log_{10} \\rho - 2000)/15 \\quad (10^{2000} < \\rho \\leq 10^{8000})") }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 500 + 0.05(\\log_{10} \\rho - 8000) \\quad (\\rho > 10^{8000})") }),
+                ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{742}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}") }),
+                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{742}$, reached at $\\rho = 10^{5000}$." }),
+                ui.createLatexLabel({ text: () => isChallengeCleared[6]
+                    ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.008 + 0.0005x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
+                    : "A later assignment softens this cap." }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\rho_{\\max} = " + getMainRhoDex().toFixed(1) + ", \\ \\log_{10} \\tau = " + theory.tau.max(BigNumber.ONE).log10().toNumber().toFixed(1)) }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = " + theory.publicationMultiplier.toString() + (isChallengeCleared[6] ? ", \\ \\Pi^* = 10^{" + getPiStarDex().toFixed(1) + "}, \\ x = " + phiDex.toFixed(2) : "")) }),
+            ]
+        })
+    })
+});
+
+var tauInfoButton = ui.createButton({
+    text: "τ / Π info",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
+    onClicked: () => tauInfoMenu.show(),
+    row: 2,
+});
+
+
 var challengeMenuButton = ui.createButton({
     text: "Assignments",
     horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
@@ -2774,7 +2808,7 @@ var getCurrencyBarDelegate = () => {
     laplaceButton.isVisible = () => laplaceTransformUnlock.level > 0;
     currencyBar = ui.createGrid({
         margin: new Thickness(0, 3, 0, 0),
-        rowDefinitions: ["auto", "auto", "auto"],
+        rowDefinitions: ["auto", "auto", "auto", "auto"],
         children: [
             ui.createStackLayout({
                 row: 0,
@@ -2812,8 +2846,9 @@ var getCurrencyBarDelegate = () => {
                 ],
                 isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
+            tauInfoButton,
             ui.createFrame({
-                row: 2,
+                row: 3,
                 heightRequest: 2,
             })
         ]
