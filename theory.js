@@ -7,8 +7,26 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 
 var id = "LT";
 var name = "Laplace Transforms";
-var tauExponent = 0.015;
-const basePubExp = 0.15
+// Tau is piecewise in log10(rho): the first e2000 rho is worth e100 tau,
+// e2000-e8000 is worth a further e400 tau, and the final e2000 rho to
+// e10000 is worth a further e100 tau (e600 tau in total).
+//   log10(tau) = 0.05 * dex                    (dex <= 2000)
+//              = 100 + (dex - 2000) / 15       (2000 < dex <= 8000)
+//              = 500 + 0.05 * (dex - 8000)     (dex > 8000)
+// Pi = tau^3 / 2 in the first segment reproduces the old rho^0.15 Pi
+// scale (e300 at rho e2000). Beyond tau e100 the exponent drops to
+// 2.21, so Pi grows at 0.147 dex per dex of rho in the middle segment
+// (close to the old pace), reaching e742 at rho e5000, where it is
+// hard-capped: publications stop increasing Pi beyond that point and
+// the theory hits a wall there. Simulated pacing: Assignment 1 inside
+// a week, all ten Convolution completions at about 100 days.
+const piCapDex = 742;
+var getTauDex = (rhoDex) => rhoDex <= 2000 ? 0.05 * rhoDex
+    : rhoDex <= 8000 ? 100 + (rhoDex - 2000) / 15
+    : 500 + 0.05 * (rhoDex - 8000);
+var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
+    : tauDex <= 500 ? 2000 + (tauDex - 100) * 15
+    : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
 var version = "1.6.0";
@@ -25,11 +43,11 @@ var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
 // Assignment 5 (Convolution) is repeatable: each completion decreases the
 // banked alpha by 0.1, to a minimum of -1. The more alpha has decreased,
 // the higher the exponent on Pi in the main system's Lambda equation:
-// exponent = 0.1 + 0.1 * piExponent.level - 0.5 * convolutionAlpha,
-// so a maxed alpha (-1) adds +0.5 to that exponent.
+// exponent = 0.1 + 0.1 * piExponent.level - 0.3 * convolutionAlpha,
+// so a maxed alpha (-1) adds +0.3 to that exponent.
 var convolutionAlpha = 0;
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.5 * convolutionAlpha;
+var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.3 * convolutionAlpha;
 
 const parseBigNumBSF = (str) => {
     try {
@@ -41,9 +59,8 @@ const parseBigNumBSF = (str) => {
 };
 
 // Gamma function for x > 0 (Lanczos approximation), needed for
-// L{t^alpha} = Gamma(alpha + 1) / s^(alpha + 1) in Assignment 5.
-// alpha approaches -1, so x = alpha + 1 approaches 0 and Gamma(x)
-// grows like 1/x; the reflection formula handles that range.
+// q_t = t^(alpha + 1) / Gamma(alpha + 2) in Assignment 5, where
+// alpha decreases from 0 to -1 so x = alpha + 2 ranges over [1, 2].
 const gamma = (x) => {
     if (x < 0.5) {
         return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
@@ -100,7 +117,7 @@ var init = () => {
     currency = theory.createCurrency();
     laplaceCurrency = theory.createCurrency("Λ", "\\Lambda");
 
-    getCustomCost = (total) => 20 * (total + 1) * tauExponent;
+    getCustomCost = (total) => total + 1; // tau dex; milestones every e20 rho
     
     /////////////////////
     // Permanent Upgrades
@@ -354,11 +371,11 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].laplaceCurrency >= BigNumber.from(1e40);
+            return systems[0].laplaceCurrency >= BigNumber.from(1e35);
         }
 
         unlockConditionLatex() {
-            return `\\Lambda > 1e40`;
+            return `\\Lambda > 1e35`;
         }
 
         rewardsList() {
@@ -1057,7 +1074,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\Pi^{0.008} \\\\";
                 result += "q_t = u_t(t-\\lambda)c_3 \\\\";
             }
             else {
@@ -1151,7 +1168,7 @@ var init = () => {
 
             this.c2 = {
                 internalId: 2,
-                description: (_) => Utils.getMath("c_{2} = 3^{" + this.c2.upgrade.level + "}"),
+                description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
                 laplaceUpgrade: false
@@ -1159,7 +1176,7 @@ var init = () => {
 
             this.c3 = {
                 internalId: 3,
-                description: (_) => Utils.getMath("c_{3} = 3^{" + this.c3.upgrade.level + "}"),
+                description: (_) => Utils.getMath("c_{3} = 2^{" + this.c3.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level), "c_{3}=" + this.getC3(this.c3.upgrade.level + amount)),
                 costModel: new ExponentialCost(100, Math.log2(15)),
                 laplaceUpgrade: false
@@ -1181,19 +1198,7 @@ var init = () => {
                 laplaceUpgrade: true
             }
 
-            // Decreasing alpha towards -1. Each level halves the remaining
-            // distance to -1, starting from the banked alpha, so
-            // Gamma(alpha + 1) roughly doubles per level as alpha -> -1.
-            this.alpha = {
-                internalId: 6,
-                description: (_) => Utils.getMath("\\alpha =" + this.getAlpha(this.alpha.upgrade.level).toFixed(4)),
-                info: (amount) => Utils.getMathTo("\\alpha =" + this.getAlpha(this.alpha.upgrade.level).toFixed(4), "\\alpha=" + this.getAlpha(this.alpha.upgrade.level + amount).toFixed(4)),
-                costModel: new ExponentialCost(1e6, Math.log2(10)),
-                maxLevel: 100,
-                laplaceUpgrade: true
-            }
-
-            this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.alpha];
+            this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
                 // this creates a 'pointer' to the real upgrade within the object instance
@@ -1201,23 +1206,37 @@ var init = () => {
             }
         }
 
-        // Repeatable: the goal rises by 2 orders of magnitude per completion,
-        // from e30 on the first run to e48 on the tenth (alpha = -1).
+        // Repeatable with a fixed goal: each completion decreases the
+        // banked alpha by 0.1 (minimum -1), which makes q_t grow slower.
+        // Rho production takes a Pi^0.008 multiplier, and repeat n
+        // unlocks at main rho e(3000 + round(2000n/9)), so each
+        // completion needs more main-game progress and the tenth
+        // requires rho e5000, where Pi reaches its cap.
         updateGoal() {
-            this.goal = BigNumber.TEN.pow(30 + 2 * Math.min(getConvolutionCompletions(), 9));
+            this.goal = BigNumber.TEN.pow(24);
+        }
+
+        unlockRhoDex() {
+            return 3000 + Math.round(2000 * Math.min(getConvolutionCompletions(), 9) / 9);
         }
 
         getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
-        getC2(level) { return BigNumber.THREE.pow(level); }
-        getC3(level) { return BigNumber.THREE.pow(level); }
+        getC2(level) { return BigNumber.from(1.8).pow(level); }
+        getC3(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // Distance to -1 is floored at 0.1 so replaying after alpha is
-        // maxed at -1 behaves like the tenth run instead of hitting Gamma(0).
-        getAlpha(level) { return -1 + Math.max(1 + convolutionAlpha, 0.1) * Math.pow(0.5, level); }
-        getGammaFactor(level) { return BigNumber.from(gamma(this.getAlpha(level) + 1)); }
-        // q_s = Gamma(alpha + 1) / (s^(alpha + 1) (s + 1)) evaluated at s = 1
-        getQS() { return this.getGammaFactor(this.alpha.upgrade.level) / 2; }
+        // f(t) = t, L{g_alpha} = 1/s^alpha, so L{(f * g_alpha)} = 1/s^(alpha+2)
+        // and q_t = (f * g_alpha)(t) = t^(alpha+1) / Gamma(alpha+2).
+        // alpha is the banked value: 0 on the first run (q_t = t, the
+        // original growth), decreasing to -1 (q_t = 1, no growth).
+        getAlpha() { return convolutionAlpha; }
+        getQT() {
+            if (this.t <= 0) return BigNumber.ZERO;
+            return BigNumber.from(Math.pow(this.t, this.getAlpha() + 1)
+                / gamma(this.getAlpha() + 2));
+        }
+        // q_s = 1/s^(alpha+2) evaluated at s = 2
+        getQS() { return BigNumber.from(Math.pow(2, -(this.getAlpha() + 2))); }
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
@@ -1227,13 +1246,10 @@ var init = () => {
             }
             else{
                 this.t += dt;
-                // (f * g)(t) for f = t^alpha, g = e^-t approaches
-                // Gamma(alpha + 1) as t grows; c3 scales the convolution.
-                this.q = this.getC3(this.c3.upgrade.level)
-                * this.getGammaFactor(this.alpha.upgrade.level)
-                * (1 - Math.exp(-this.t));
+                this.q = this.getC3(this.c3.upgrade.level) * this.getQT();
                 this.currency += this.getC1(this.c1.upgrade.level)
-                * this.getC2(this.c2.upgrade.level) * this.q * dt;
+                * this.getC2(this.c2.upgrade.level) * this.q
+                * theory.publicationMultiplier.pow(0.008) * dt;
             }
 
             if (this.currency > this.maxRho){
@@ -1242,20 +1258,20 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].currency >= BigNumber.TEN.pow(3000);
+            return systems[0].currency >= BigNumber.TEN.pow(this.unlockRhoDex());
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e3000`;
+            return `\\rho > 1e${this.unlockRhoDex()}`;
         }
 
         rewardsList() {
             let rewards = [
-                `Each completion decreases $\\alpha$ by 0.1 (minimum -1).`,
-                `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: adds ${(-0.5 * convolutionAlpha).toFixed(2)} to the $\\Pi$ exponent in the $\\Lambda$ equation.`,
+                `Each completion decreases $\\alpha$ by 0.1 (minimum -1), making $q_t$ grow slower.`,
+                `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: adds ${(-0.3 * convolutionAlpha).toFixed(2)} to the $\\Pi$ exponent in the $\\Lambda$ equation.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, adding ${(-0.5 * (convolutionAlpha - 0.1)).toFixed(2)} to the $\\Pi$ exponent.`);
+                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, adding ${(-0.3 * (convolutionAlpha - 0.1)).toFixed(2)} to the $\\Pi$ exponent.`);
             }
             return rewards;
         }
@@ -1268,12 +1284,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
-                result += "q_t = (f * g)(t), \\ f = t^{\\alpha}, \\ g = e^{-t} \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\Pi^{0.008} \\\\";
+                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
-                result += "\\\\ q_s = \\frac{\\Gamma(\\alpha + 1)}{s^{\\alpha + 1}(s + 1)}";
+                result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 2}}";
             }
             result += "\\end{matrix}"
             return result;
@@ -1284,12 +1300,12 @@ var init = () => {
             theory.secondaryEquationScale = 1.4;
             let result = "\\begin{matrix}"
             if (laplaceActive) {
-                result += "s = 1, \\ \\alpha = " + this.getAlpha(this.alpha.upgrade.level).toFixed(4);
-                result += "\\\\ \\Gamma(\\alpha + 1) = " + this.getGammaFactor(this.alpha.upgrade.level).toString();
+                result += "s = 2, \\ \\alpha = " + this.getAlpha().toFixed(1);
+                result += "\\\\ \\mathcal{L}\\{g_{\\alpha}\\} = \\frac{1}{s^{\\alpha}}";
             }
             else {
-                result += "\\alpha = " + this.getAlpha(this.alpha.upgrade.level).toFixed(4)
-                + ", \\ \\text{banked } \\alpha = " + convolutionAlpha.toFixed(1);
+                result += "\\alpha = " + this.getAlpha().toFixed(1)
+                + ", \\ q_t \\propto t^{" + (this.getAlpha() + 1).toFixed(1) + "}";
                 result += "\\\\ \\max \\rho = " + this.maxRho.toString()
                 + " / " + this.goal.toString();
             }
@@ -1566,7 +1582,7 @@ var init = () => {
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += theory.latexSymbol + "=\\max\\rho^{" + tauExponent + "} \\\\";
+                result += theory.latexSymbol + "=\\max\\rho^{\\text{piecewise}} \\\\";
                 result += "\\end{matrix}"
                 return result;
             }
@@ -1672,13 +1688,18 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
-var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\frac{" + symbol + "^{" + basePubExp / tauExponent + "}}{2}";
+var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right) \\text{ (exponent 2.21 past }\\tau = 10^{100}\\text{)}";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
  * @returns {BigNumber} Publication multiplier. Note: The result will be clamped to [1,∞)
  */
-var getPublicationMultiplier = (tau) => tau.pow(basePubExp / tauExponent) / 2
+var getPublicationMultiplier = (tau) => {
+    let tauDex = tau.max(BigNumber.ONE).log10().toNumber();
+    let piDex = tauDex <= 100 ? 3 * tauDex
+        : 300 + 2.21 * (tauDex - 100);
+    return BigNumber.TEN.pow(Math.min(piDex, piCapDex)) / 2;
+}
 
 /**
  * Given the current state of the game, returns the value that tau should have.
@@ -1686,7 +1707,9 @@ var getPublicationMultiplier = (tau) => tau.pow(basePubExp / tauExponent) / 2
  * returned by this function.
  * @returns {BigNumber} Note: The result will be clamped to [0,∞)
  */
-var getTau = () => currency.value > BigNumber.ZERO ? currency.value.pow(tauExponent) : BigNumber.ZERO;
+var getTau = () => currency.value > BigNumber.ZERO
+    ? BigNumber.TEN.pow(getTauDex(currency.value.log10().toNumber()))
+    : BigNumber.ZERO;
 
 /**
  * Given a value of tau, returns the corresponding value in currency.
@@ -1698,7 +1721,8 @@ var getTau = () => currency.value > BigNumber.ZERO ? currency.value.pow(tauExpon
  * @param {BigNumber} tau - The tau value to convert. Use the provided parameter since it may be different from the current tau value.
  * @returns {Array.<BigNumber,string>} A pair [currency, symbol] where 'currency' is the currency value corresponding to the tau parameter, and 'symbol' is the symbol of the returned currency. 
  */
-var getCurrencyFromTau = (tau) => [tau.max(BigNumber.ONE).pow(1 / tauExponent), currency.symbol];
+var getCurrencyFromTau = (tau) => [BigNumber.TEN.pow(
+    getRhoDexFromTauDex(tau.max(BigNumber.ONE).log10().toNumber())), currency.symbol];
 
 /**
  * Called right after publishing.
