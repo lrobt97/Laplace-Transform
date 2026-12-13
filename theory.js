@@ -2154,7 +2154,11 @@ var updateAvailability = () => {
  * @param {number} elapsedTime - Real elapsed time since last tick
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
+var debugTickCount = 0;
+var debugError = "";
 var tick = (elapsedTime, multiplier) => {
+    debugTickCount++;
+    try {
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier); // TEST BRANCH: main 1000x, assignments real time
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
@@ -2162,6 +2166,7 @@ var tick = (elapsedTime, multiplier) => {
     theory.invalidatePrimaryEquation();
     theory.invalidateSecondaryEquation();
     theory.invalidateTertiaryEquation();
+    } catch (e) { debugError = String(e); }
 }
 
 /**
@@ -2185,7 +2190,7 @@ var getSecondaryEquation = () => {
  * @returns {String} LaTeX equation
  */
 var getTertiaryEquation = () => {
-    return systems[activeSystemId].tertiaryEquation();
+    return systems[activeSystemId].tertiaryEquation() + ", tick=" + debugTickCount + (debugError ? ", err=" + debugError : "");
 };
 
 /**
