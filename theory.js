@@ -1435,7 +1435,7 @@ var init = () => {
             this.currency = BigNumber.ZERO;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.TEN.pow(0);
-            this.goal = BigNumber.TEN.pow(23);
+            this.goal = BigNumber.TEN.pow(25);
             this.fireButton = ui.createButton({
                 text: "Fire Impulse",
                 onClicked: () => this.fireImpulse()
@@ -1450,7 +1450,10 @@ var init = () => {
                                 + ", \\ R = " + this.amplitude.toFixed(1)
                                 + ", \\ \\omega = " + this.getOmega().toFixed(2))
                         }),
-                        this.fireButton
+                        this.fireButton,
+                        ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2c_{1s}c_{2s}^2e^R$." }),
+                        ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
+                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10 \\cdot 2^{\\text{boost}} c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\delta(t)\\} = 1$. Spend $\\Lambda$ on $\\omega$, $\\gamma$ and $R_{\\max}$." }),
                     ]
                 })
             });
@@ -1508,7 +1511,23 @@ var init = () => {
                 }
             }
 
-            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.omega, this.damping];
+            this.rCap = {
+                internalId: 7,
+                description: (_) => Utils.getMath("R_{\\max} = 5 + 5 \\cdot " + this.rCap.upgrade.level),
+                info: (amount) => Utils.getMathTo("R_{\\max} =" + this.getRCap(this.rCap.upgrade.level), "R_{\\max}=" + this.getRCap(this.rCap.upgrade.level + amount)),
+                costModel: new ExponentialCost(1000, Math.log2(10)),
+                laplaceUpgrade: true
+            }
+
+            this.tBoost = {
+                internalId: 9,
+                description: (_) => Utils.getMath("\\text{Lambda boost} = 2^{" + this.tBoost.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("\\text{boost} =" + Math.pow(2, this.tBoost.upgrade.level), "\\text{boost}=" + Math.pow(2, this.tBoost.upgrade.level + amount)),
+                costModel: new ExponentialCost(1000, Math.log2(10)),
+                laplaceUpgrade: false
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.omega, this.damping, this.rCap, this.tBoost];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
                 upgrade.upgrade = temp;
@@ -1521,6 +1540,7 @@ var init = () => {
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
         getOmega(level = this.omega && this.omega.upgrade ? this.omega.upgrade.level : 0) { return Math.pow(1.1, level); }
         getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.02 * Math.pow(0.9, level); }
+        getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return 5 + 5 * level; }
 
         // Resonance: an impulse fired in phase (theta = 0) adds 2 to the
         // amplitude R; firing off phase adds 2*cos(theta), so a badly
@@ -1529,10 +1549,12 @@ var init = () => {
         // There is no passive rho growth: q_t is a train of impulses.
         fireImpulse() {
             if (laplaceActive || activeSystemId != 6) return;
-            this.amplitude = Math.max(0, this.amplitude + 2 * Math.cos(this.phase));
+            this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 2 * Math.cos(this.phase)));
             this.impulses += 1;
             this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level)
+                * this.getC1S(this.c1s.upgrade.level)
+                * this.getC2S(this.c2s.upgrade.level).pow(2)
                 * BigNumber.E.pow(this.amplitude);
             if (this.currency > this.maxRho) this.maxRho = this.currency;
         }
@@ -1542,7 +1564,7 @@ var init = () => {
             if (laplaceActive){
                 // L{delta(t)} = 1: constant Lambda production.
                 this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * dt;
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level) * 10 * dt;
             }
             else{
                 this.phase += this.getOmega() * dt;
@@ -1579,7 +1601,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "q_t = \\delta(t) \\\\";
-                result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
+                result += "\\Delta\\rho = c_{1} c_{2} c_{1s} c_{2s}^2 e^{R} \\text{ per impulse} \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
@@ -1594,7 +1616,7 @@ var init = () => {
             theory.secondaryEquationScale = 1.4;
             let result = "\\begin{matrix}"
             result += "\\theta = " + this.phase.toFixed(2)
-                + ", \\ R = " + this.amplitude.toFixed(1)
+                + ", \\ R = " + this.amplitude.toFixed(1) + "/" + this.getRCap()
                 + ", \\ \\omega = " + this.getOmega().toFixed(2);
             result += "\\\\ \\max \\rho = " + this.maxRho.toString()
                 + " / " + this.goal.toString();
@@ -2762,7 +2784,7 @@ var getEquationOverlay = () => {
             backgroundColor: Color.TRANSPARENT,
             borderColor: Color.TRANSPARENT,
             content: ui.createImage({
-                source: ImageSource.SETTINGS,
+                source: () => activeSystemId == 6 ? ImageSource.INFO : ImageSource.SETTINGS,
                 aspect: Aspect.ASPECT_FIT,
                 useTint: true,
             }),
