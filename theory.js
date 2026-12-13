@@ -2563,11 +2563,6 @@ var createChallengePlayPopup = (parent, i) => {
 };
 
 var createChallengeMenu = () => {
-    let menu = ui.createPopup({
-        isPeekable: true,
-        title: "Assignments",
-    })
-
     let buttons = [];
     for (let i = 1; i < systems.length; i++) {
         const index = i;
@@ -2589,9 +2584,13 @@ var createChallengeMenu = () => {
         }));
     }
 
-    menu.content = ui.createStackLayout({
-        spacing: 5,
-        children: buttons,
+    let menu = ui.createPopup({
+        isPeekable: true,
+        title: "Assignments",
+        content: ui.createStackLayout({
+            spacing: 5,
+            children: buttons,
+        })
     })
 
     return menu;
