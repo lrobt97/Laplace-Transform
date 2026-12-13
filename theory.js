@@ -69,6 +69,12 @@ var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // of revisiting A7 and pushing the main game paces the endgame.
 var phiDex = 0;
 var lastA7MainDex = 0;
+var a7Completions = 0;
+// Pi* unlocks after first Assignment 7 completion: an additional
+// publication multiplier Pi* = (rho_max / 10^5000)^(0.005 + 0.0005x),
+// where x is the Phi exponent. Banking Phi makes Pi* scaling less harsh.
+var getPiStarDex = () => isChallengeCleared[6]
+    ? (0.005 + 0.0005 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.3 * convolutionAlpha;
 
@@ -1617,7 +1623,8 @@ var init = () => {
             this.currency = BigNumber.ONE;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
-            this.goal = BigNumber.TEN.pow(60);
+            this.pendingCompletions = 0;
+            this.updateGoal();
 
             this.c1 = {
                 internalId: 1,
@@ -1659,6 +1666,11 @@ var init = () => {
         getC2(level) { return BigNumber.from(1.8).pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
+        // Goal increases by 10 dex per completion. Reaching it banks a
+        // pending completion and resets the run at the next goal, so
+        // multiple completions can be earned in one session.
+        goalDex() { return 60 + 10 * (a7Completions + this.pendingCompletions); }
+        updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // Multiplicative calculus: integration is a product, so each
         // tick multiplies rho by e^(k dt) instead of adding to it.
         // k grows with banked Phi, so revisits reach further.
@@ -1667,7 +1679,8 @@ var init = () => {
             // transforming is worthwhile: k *= (1 + log10(1+Lambda)/10).
             return 0.006 * this.getC1(this.c1.upgrade.level).toNumber()
                 * this.getC2(this.c2.upgrade.level).toNumber()
-                * (1 + phiDex / 100)
+                * Math.exp(phiDex / 50 - a7Completions / 100)
+                * Math.pow(10, 0.001 * getPiStarDex())
                 * (1 + (BigNumber.ONE + this.laplaceCurrency).log10().toNumber() / 10);
         }
         getLambdaRate() {
@@ -1689,6 +1702,15 @@ var init = () => {
             if (this.currency > this.maxRho){
                 this.maxRho = this.currency
             }
+            if (this.maxRho >= this.goal) {
+                this.pendingCompletions += 1;
+                resetUpgrades(this.upgrades);
+                this.t = 0;
+                this.currency = BigNumber.ONE;
+                this.laplaceCurrency = BigNumber.ZERO;
+                this.maxRho = BigNumber.ONE;
+                this.updateGoal();
+            }
         }
 
         unlockCondition() {
@@ -1701,14 +1723,14 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Bank $\\Phi = 10^{x}$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
-                `Each completion increases the exponent $x$ by $0.25 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
+                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.005 + 0.0005x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
+                `Each completion increases the exponent $x$ by $0.2 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
                 `Current exponent $x = ${phiDex.toFixed(2)}$. Revisit after pushing the main game to increase it further.`,
             ];
         }
 
         isCleared(){
-            return this.maxRho >= this.goal;
+            return this.pendingCompletions > 0;
         }
 
         primaryEquation() {
@@ -1733,7 +1755,8 @@ var init = () => {
             result += "k = " + this.getK().toFixed(4)
                 + ", \\ \\Phi = 10^{" + phiDex.toFixed(2) + "}";
             result += "\\\\ \\max \\rho = " + this.maxRho.toString()
-                + " / " + this.goal.toString();
+                + " / " + this.goal.toString()
+                + ", \\ \\text{pending} = " + this.pendingCompletions;
             result += "\\end{matrix}"
             return result;
         }
@@ -1908,7 +1931,7 @@ var init = () => {
         getOmega() { return (this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level)); }
         tick(elapsedTime, multiplier) {
             let dt = BigNumber.from(elapsedTime * multiplier);
-            let bonus = theory.publicationMultiplier * (isChallengeCleared[6] ? BigNumber.TEN.pow(phiDex) : BigNumber.ONE);
+            let bonus = theory.publicationMultiplier * BigNumber.TEN.pow(getPiStarDex());
             if(automationEnabled){
                 timer += elapsedTime;
                 if(laplaceActive && timer / 60 >= sDomainTime){
@@ -2185,6 +2208,7 @@ var getInternalState = () => {
         resonanceAmplitude: resonanceAmplitude,
         phiDex: phiDex,
         lastA7MainDex: lastA7MainDex,
+        a7Completions: a7Completions,
         laplaceActive: laplaceActive,
         activeSystemId: activeSystemId,
         timer: timer,
@@ -2223,6 +2247,7 @@ var setInternalState = (state) => {
         if('resonanceAmplitude' in values) resonanceAmplitude = parseFloat(values.resonanceAmplitude);
         if('phiDex' in values) phiDex = parseFloat(values.phiDex);
         if('lastA7MainDex' in values) lastA7MainDex = parseFloat(values.lastA7MainDex);
+        if('a7Completions' in values) a7Completions = parseInt(values.a7Completions);
         if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
         if('timer' in values) timer = parseFloat(values.timer);
         if('tDomainTime' in values) {
@@ -2624,9 +2649,9 @@ var challengeCompletionMenu = () => {
                         column:0,
                     }),
                     ui.createButton({
-                        text: () => systems[activeSystemId].maxRho >= systems[activeSystemId].goal? "Complete" : "Exit",
+                        text: () => systems[activeSystemId].isCleared()? "Complete" : "Exit",
                         onClicked: () => {
-                            if(systems[activeSystemId].maxRho >= systems[activeSystemId].goal) {
+                            if(systems[activeSystemId].isCleared()) {
                                 isChallengeCleared[activeSystemId - 1] = 1;
                                 // Assignment 5 is repeatable: each completion
                                 // decreases the banked alpha by 0.1, minimum -1.
@@ -2638,9 +2663,15 @@ var challengeCompletionMenu = () => {
                                 // since the last completion.
                                 if(activeSystemId == 7) {
                                     let mainDex = getMainRhoDex();
-                                    let a7Dex = systems[7].maxRho.max(BigNumber.ONE).log10().toNumber();
-                                    phiDex += 0.25 * (Math.min(a7Dex, 90) / 60)
-                                        * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
+                                    let pending = systems[7].pendingCompletions;
+                                    for (let i = 0; i < pending; i++) {
+                                        let goalDex = 60 + 10 * (a7Completions + i);
+                                        phiDex += 0.2 * (Math.min(goalDex, 90) / 60)
+                                            * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
+                                    }
+                                    a7Completions += pending;
+                                    systems[7].pendingCompletions = 0;
+                                    systems[7].updateGoal();
                                     lastA7MainDex = mainDex;
                                 }
                             }
