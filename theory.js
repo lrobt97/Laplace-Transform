@@ -2578,8 +2578,9 @@ var createChallengeMenu = () => {
             },
             onClicked: () => {
                 if (systems[index].isUnlocked) {
-                    createChallengePlayPopup(menu, index).show();
+                    menu.hide(); createChallengePlayPopup(menu, index).show();
                 } else {
+                    menu.hide();
                     ui.createPopup({
                         isPeekable: true,
                         title: (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name,
