@@ -2614,6 +2614,7 @@ var createChallengeMenu = () => {
             ui.createFrame({
                 padding: new Thickness(10),
                 content: ui.createScrollView({
+                    heightRequest: 320,
                     content: ui.createStackLayout({
                         spacing: 5,
                         children: [
