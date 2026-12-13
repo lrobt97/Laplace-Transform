@@ -738,7 +738,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
+                result += ", \\ q_t = " + this.q.toString();
             }
             return result;
         }
@@ -1156,7 +1156,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
+                result += ", \\ q_t = " + this.q.toString();
             }
             return result;
         }
@@ -1365,7 +1365,7 @@ var init = () => {
                 result += ", \\ q_s = " + this.getQS().toString();
             }
             else{
-                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
+                result += ", \\ q_t = " + this.q.toString();
             }
             return result;
         }
