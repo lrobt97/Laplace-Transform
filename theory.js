@@ -789,7 +789,7 @@ var init = () => {
                 internalId: 1,
                 description: (_) => Utils.getMath("\\omega_{t} = 6^{" + this.omegaT.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\omega_t =" + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t}=" + this.getOmegaT(this.omegaT.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e1, Math.log2(10)),
+                costModel: new ExponentialCost(1e1, Math.log2(6)),
                 laplaceUpgrade: false,
             }
 
@@ -797,7 +797,7 @@ var init = () => {
                 internalId: 2,
                 description: (_) => Utils.getMath("\\omega_{s} =" + this.getOmegaS(this.omegaS.upgrade.level)),
                 info: (amount) => Utils.getMathTo("\\omega_s =" + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_{s}=" + this.getOmegaS(this.omegaS.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e1, Math.log2(10)),
+                costModel: new ExponentialCost(1e1, Math.log2(6)),
                 laplaceUpgrade: true,
             }
             this.c = {
