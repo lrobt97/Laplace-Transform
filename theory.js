@@ -1701,9 +1701,9 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Bank $\\Phi$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
-                `Each completion increases $\\log_{10} \\Phi$ by $0.25 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
-                `Current $\\Phi = 10^{${phiDex.toFixed(2)}}$. Revisit after pushing the main game to bank more.`,
+                `Bank $\\Phi = 10^{x}$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
+                `Each completion increases the exponent $x$ by $0.25 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
+                `Current exponent $x = ${phiDex.toFixed(2)}$. Revisit after pushing the main game to increase it further.`,
             ];
         }
 
