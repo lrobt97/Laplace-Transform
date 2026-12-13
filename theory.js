@@ -2056,7 +2056,7 @@ var init = () => {
 
     }
     
-    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree, new ChallengeFour(), new ChallengeFive(), new ChallengeSix(), new ChallengeSeven()]
+    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree(), new ChallengeFour(), new ChallengeFive(), new ChallengeSix(), new ChallengeSeven()]
 }
 
 // Essentially performs a reset of the given upgrades without a publish
