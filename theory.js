@@ -2646,7 +2646,7 @@ var createChallengeMenu = () => {
                     return name + " - Locked";
                 }
                 return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
-                    + " - max rho " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber())).toString(2)
+                    + " - max rho " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber(), isChallengeCleared[index - 1] == 1 ? systems[index].goal.log10().toNumber() : 0)).toString(2)
                     + " / " + systems[index].goal.toString(2)
                     + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
             },
