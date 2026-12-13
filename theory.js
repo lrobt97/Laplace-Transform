@@ -11,7 +11,7 @@ var tauExponent = 0.015;
 const basePubExp = 0.15
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.5.2";
+var version = "1.6.0";
 var currency;
 var laplaceActive = false;
 var activeSystemId = 0;
@@ -22,6 +22,14 @@ var tDomainTime = 1;
 var sDomainTime = 1;
 var automationEnabled = false;
 var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
+// Assignment 5 (Convolution) is repeatable: each completion decreases the
+// banked alpha by 0.1, to a minimum of -1. The more alpha has decreased,
+// the higher the exponent on Pi in the main system's Lambda equation:
+// exponent = 0.1 + 0.1 * piExponent.level - 0.5 * convolutionAlpha,
+// so a maxed alpha (-1) adds +0.5 to that exponent.
+var convolutionAlpha = 0;
+var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
+var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.5 * convolutionAlpha;
 
 const parseBigNumBSF = (str) => {
     try {
@@ -30,6 +38,28 @@ const parseBigNumBSF = (str) => {
     catch {
         return parseBigNumber(str);
     }
+};
+
+// Gamma function for x > 0 (Lanczos approximation), needed for
+// L{t^alpha} = Gamma(alpha + 1) / s^(alpha + 1) in Assignment 5.
+// alpha approaches -1, so x = alpha + 1 approaches 0 and Gamma(x)
+// grows like 1/x; the reflection formula handles that range.
+const gamma = (x) => {
+    if (x < 0.5) {
+        return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
+    }
+    const coefficients = [
+        0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+        771.32342877765313, -176.61502916214059, 12.507343278686905,
+        -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+    x -= 1;
+    let a = coefficients[0];
+    const t = x + 7.5;
+    for (let i = 1; i < coefficients.length; i++) {
+        a += coefficients[i] / (x + i);
+    }
+    return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
 };
 
 // stolen from magnetic fields
@@ -1098,6 +1128,219 @@ var init = () => {
         }
     }
 
+    class ChallengeFive extends System{
+        constructor(){
+            super();
+            this.systemId = 5;
+            this.name = "Convolution";
+            this.t = 0;
+            this.q = BigNumber.ZERO;
+            this.isUnlocked = false;
+            this.currency = BigNumber.ZERO;
+            this.laplaceCurrency = BigNumber.ZERO;
+            this.maxRho = BigNumber.TEN.pow(0);
+            this.updateGoal();
+
+            this.c1 = {
+                internalId: 1,
+                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                costModel: new ExponentialCost(10, Math.log2(1.8)),
+                laplaceUpgrade: false,
+            }
+
+            this.c2 = {
+                internalId: 2,
+                description: (_) => Utils.getMath("c_{2} = 3^{" + this.c2.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                costModel: new ExponentialCost(750, Math.log2(9)),
+                laplaceUpgrade: false
+            }
+
+            this.c3 = {
+                internalId: 3,
+                description: (_) => Utils.getMath("c_{3} = 3^{" + this.c3.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level), "c_{3}=" + this.getC3(this.c3.upgrade.level + amount)),
+                costModel: new ExponentialCost(100, Math.log2(15)),
+                laplaceUpgrade: false
+            }
+
+            this.c1s = {
+                internalId: 4,
+                description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                costModel: new ExponentialCost(1e4, Math.log2(3)),
+                laplaceUpgrade: true
+            }
+
+            this.c2s = {
+                internalId: 5,
+                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                costModel: new FirstFreeCost(new ExponentialCost(1e5, Math.log2(3))),
+                laplaceUpgrade: true
+            }
+
+            // Decreasing alpha towards -1. Each level halves the remaining
+            // distance to -1, starting from the banked alpha, so
+            // Gamma(alpha + 1) roughly doubles per level as alpha -> -1.
+            this.alpha = {
+                internalId: 6,
+                description: (_) => Utils.getMath("\\alpha =" + this.getAlpha(this.alpha.upgrade.level).toFixed(4)),
+                info: (amount) => Utils.getMathTo("\\alpha =" + this.getAlpha(this.alpha.upgrade.level).toFixed(4), "\\alpha=" + this.getAlpha(this.alpha.upgrade.level + amount).toFixed(4)),
+                costModel: new ExponentialCost(1e6, Math.log2(10)),
+                maxLevel: 100,
+                laplaceUpgrade: true
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.alpha];
+            for (var upgrade of this.upgrades) {
+                let temp = upgradeFactory(this.systemId, upgrade, this);
+                // this creates a 'pointer' to the real upgrade within the object instance
+                upgrade.upgrade = temp;
+            }
+        }
+
+        // Repeatable: the goal rises by 2 orders of magnitude per completion,
+        // from e30 on the first run to e48 on the tenth (alpha = -1).
+        updateGoal() {
+            this.goal = BigNumber.TEN.pow(30 + 2 * Math.min(getConvolutionCompletions(), 9));
+        }
+
+        getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
+        getC2(level) { return BigNumber.THREE.pow(level); }
+        getC3(level) { return BigNumber.THREE.pow(level); }
+        getC1S(level) { return BigNumber.E.pow(level * 0.5); }
+        getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
+        // Distance to -1 is floored at 0.1 so replaying after alpha is
+        // maxed at -1 behaves like the tenth run instead of hitting Gamma(0).
+        getAlpha(level) { return -1 + Math.max(1 + convolutionAlpha, 0.1) * Math.pow(0.5, level); }
+        getGammaFactor(level) { return BigNumber.from(gamma(this.getAlpha(level) + 1)); }
+        // q_s = Gamma(alpha + 1) / (s^(alpha + 1) (s + 1)) evaluated at s = 1
+        getQS() { return this.getGammaFactor(this.alpha.upgrade.level) / 2; }
+
+        tick(elapsedTime, _) {
+            let dt = elapsedTime;
+            if (laplaceActive){
+                this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getQS() * dt;
+            }
+            else{
+                this.t += dt;
+                // (f * g)(t) for f = t^alpha, g = e^-t approaches
+                // Gamma(alpha + 1) as t grows; c3 scales the convolution.
+                this.q = this.getC3(this.c3.upgrade.level)
+                * this.getGammaFactor(this.alpha.upgrade.level)
+                * (1 - Math.exp(-this.t));
+                this.currency += this.getC1(this.c1.upgrade.level)
+                * this.getC2(this.c2.upgrade.level) * this.q * dt;
+            }
+
+            if (this.currency > this.maxRho){
+                this.maxRho = this.currency
+            }
+        }
+
+        unlockCondition() {
+            return systems[0].currency >= BigNumber.TEN.pow(3000);
+        }
+
+        unlockConditionLatex() {
+            return `\\rho > 1e3000`;
+        }
+
+        rewardsList() {
+            let rewards = [
+                `Each completion decreases $\\alpha$ by 0.1 (minimum -1).`,
+                `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: adds ${(-0.5 * convolutionAlpha).toFixed(2)} to the $\\Pi$ exponent in the $\\Lambda$ equation.`,
+            ];
+            if (convolutionAlpha > -1) {
+                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, adding ${(-0.5 * (convolutionAlpha - 0.1)).toFixed(2)} to the $\\Pi$ exponent.`);
+            }
+            return rewards;
+        }
+
+        isCleared(){
+            return this.maxRho >= this.goal;
+        }
+
+        primaryEquation() {
+            theory.primaryEquationHeight = 82;
+            let result = "\\begin{matrix}";
+            if (!laplaceActive) {
+                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
+                result += "q_t = (f * g)(t), \\ f = t^{\\alpha}, \\ g = e^{-t} \\\\";
+            }
+            else {
+                result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
+                result += "\\\\ q_s = \\frac{\\Gamma(\\alpha + 1)}{s^{\\alpha + 1}(s + 1)}";
+            }
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        secondaryEquation() {
+            theory.secondaryEquationHeight = 100;
+            theory.secondaryEquationScale = 1.4;
+            let result = "\\begin{matrix}"
+            if (laplaceActive) {
+                result += "s = 1, \\ \\alpha = " + this.getAlpha(this.alpha.upgrade.level).toFixed(4);
+                result += "\\\\ \\Gamma(\\alpha + 1) = " + this.getGammaFactor(this.alpha.upgrade.level).toString();
+            }
+            else {
+                result += "\\alpha = " + this.getAlpha(this.alpha.upgrade.level).toFixed(4)
+                + ", \\ \\text{banked } \\alpha = " + convolutionAlpha.toFixed(1);
+                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                + " / " + this.goal.toString();
+            }
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        tertiaryEquation() {
+            let result = "t = " + this.t.toFixed(2);
+            if(laplaceActive){
+                result += ", \\ q_s = " + this.getQS().toString();
+            }
+            else{
+                result += ", \\ q_t = " + this.q.toString();
+            }
+            return result;
+        }
+
+        getInternalState() {
+            return JSON.stringify({
+                t: `${this.t}`,
+                q: `${this.q.toBase64String()}`,
+                isUnlocked: `${this.isUnlocked}`,
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
+            })
+        }
+
+        setInternalState(state) {
+            let values = JSON.parse(state);
+            if(values.t) { this.t = parseFloat(values.t); }
+            if(values.q) { this.q = parseBigNumBSF(values.q); }
+            if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
+            this.updateGoal();
+        }
+
+        processPublish(){
+            resetUpgrades(this.upgrades);
+            this.t = 0;
+            this.q = BigNumber.ZERO;
+            this.currency = BigNumber.ZERO;
+            this.laplaceCurrency = BigNumber.ZERO;
+            this.maxRho = BigNumber.TEN.pow(0);
+            this.updateGoal();
+        }
+    }
+
     class MainSystem extends System {
         constructor() {
             super();
@@ -1250,7 +1493,7 @@ var init = () => {
             if (laplaceActive) {
                 this.s += this.t * (1 - BigNumber.E.pow(-dt));
                 this.t = this.t * BigNumber.E.pow(-dt);
-                this.laplaceCurrency += bonus.pow(0.1 + piExponent.level * 0.1) * this.getOmega()
+                this.laplaceCurrency += bonus.pow(getPiExponent()) * this.getOmega()
                 * this.getQS() * dt;
             }
             else {
@@ -1291,7 +1534,7 @@ var init = () => {
             let c1ExponentText = (c1Exponent.level > 0) ? "^{" + (1 + c1Exponent.level * 0.05).toString() + "}" : "";
             let lambdaExponentText = (this.lambda.upgrade.level > 0) ? "^{" + (1 + this.lambdaExponent.upgrade.level * 0.05).toFixed(2) + "}" : "";
             let omegaExponentText = isChallengeCleared[3] == 1? "^{" + (1 + isChallengeCleared[3] * (1 + this.t).log10() / 450).toNumber().toFixed(2) + "}" : "";
-            let piExponentText = (0.1 + piExponent.level * 0.1).toFixed(1)
+            let piExponentText = getPiExponent().toFixed(2)
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} "  + c1ExponentText + " c_{2} " + (laplaceTransformUnlock.level > 0? "\\lambda" + lambdaExponentText : "")  + " q_t";
@@ -1347,7 +1590,7 @@ var init = () => {
 
     }
     
-    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree, new ChallengeFour()]
+    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree, new ChallengeFour(), new ChallengeFive()]
 }
 
 // Essentially performs a reset of the given upgrades without a publish
@@ -1483,6 +1726,7 @@ var getInternalState = () => {
     return JSON.stringify({
         systems: state,
         completedChallenges: isChallengeCleared,
+        convolutionAlpha: convolutionAlpha,
         laplaceActive: laplaceActive,
         activeSystemId: activeSystemId,
         timer: timer,
@@ -1513,6 +1757,10 @@ var setInternalState = (state) => {
             theory.invalidateTertiaryEquation();
         }
         if('completedChallenges' in values) isChallengeCleared = values.completedChallenges;
+        if('convolutionAlpha' in values) {
+            convolutionAlpha = Math.max(-1, Math.min(0, parseFloat(values.convolutionAlpha)));
+            if (systems[5]) systems[5].updateGoal();
+        }
         if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
         if('timer' in values) timer = parseFloat(values.timer);
         if('tDomainTime' in values) {
@@ -1697,7 +1945,7 @@ var laplaceAutomationMenu = ui.createPopup({
 
 var createChallengePlayPopup = (parent, i) => {
     var challenge = systems[i];
-    var isCompleted = challenge.maxRho >= challenge.goal;
+    var isCompleted = challenge.maxRho >= challenge.goal || (i == 5 && convolutionAlpha < 0);
 
     let menu;
     let grid = ui.createGrid({
@@ -1889,7 +2137,14 @@ var challengeCompletionMenu = () => {
                     ui.createButton({
                         text: () => systems[activeSystemId].maxRho >= systems[activeSystemId].goal? "Complete" : "Exit",
                         onClicked: () => {
-                            if(systems[activeSystemId].maxRho >= systems[activeSystemId].goal) isChallengeCleared[activeSystemId - 1] = 1
+                            if(systems[activeSystemId].maxRho >= systems[activeSystemId].goal) {
+                                isChallengeCleared[activeSystemId - 1] = 1;
+                                // Assignment 5 is repeatable: each completion
+                                // decreases the banked alpha by 0.1, minimum -1.
+                                if(activeSystemId == 5 && convolutionAlpha > -1) {
+                                    convolutionAlpha = Math.max(-1, Math.round((convolutionAlpha - 0.1) * 10) / 10);
+                                }
+                            }
                             startChallenge(0);
                             menu.hide();
                         },
