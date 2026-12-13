@@ -46,7 +46,30 @@ var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
 // exponent = 0.1 + 0.1 * piExponent.level - 0.3 * convolutionAlpha,
 // so a maxed alpha (-1) adds +0.3 to that exponent.
 var convolutionAlpha = 0;
+// Assignment 6 reward: resonance in the main equation. Firing impulses
+// in phase with the oscillator builds amplitude R (capped, cap raised
+// by a permanent upgrade); rho production is multiplied by e^R.
+var resonancePhase = 0;
+var resonanceAmplitude = 0;
+var resonanceCapUpgrade;
+var resonanceOmegaUpgrade;
+var resonanceGammaUpgrade;
+var getResonanceOmega = () => Math.pow(1.25, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
+var getResonanceGamma = () => 0.02 * Math.pow(0.8, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
+var getResonanceCap = () => 10 + 100 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
+var fireResonanceImpulse = () => {
+    if (!isChallengeCleared[5] || laplaceActive || activeSystemId != 0) return;
+    resonanceAmplitude = Math.max(0, Math.min(getResonanceCap(),
+        resonanceAmplitude + 2 * Math.cos(resonancePhase)));
+};
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
+// Assignment 7 reward: banked multiplicative publication multiplier Phi.
+// Each completion banks dex(Phi) += 0.35 * (dex reached in A7 / 60),
+// scaled by main-game progress since the last completion, so the loop
+// of revisiting A7 and pushing the main game paces the endgame.
+var phiDex = 0;
+var lastA7MainDex = 0;
+var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.3 * convolutionAlpha;
 
 const parseBigNumBSF = (str) => {
@@ -130,6 +153,24 @@ var init = () => {
         laplaceTransformUnlock.maxLevel = 1;
         laplaceTransformUnlock.getDescription = (_) => Localization.getUpgradeUnlockDesc("\\text{Laplace transformation}");
         laplaceTransformUnlock.getInfo = (_) => Utils.getMath("\\mathcal{L}\\{q_t\\} = \\int_{0}^{\\infty}q_te^{-st}dt");
+    }
+
+    {
+        resonanceCapUpgrade = theory.createPermanentUpgrade(5, currency,
+            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e10)));
+        resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 100";
+        resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap());
+        resonanceCapUpgrade.isAvailable = false;
+        resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
+            new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
+        resonanceOmegaUpgrade.getDescription = (_) => "Increase resonance frequency";
+        resonanceOmegaUpgrade.getInfo = (_) => Utils.getMath("\\omega = 1.25^{" + resonanceOmegaUpgrade.level + "}");
+        resonanceOmegaUpgrade.isAvailable = false;
+        resonanceGammaUpgrade = theory.createPermanentUpgrade(7, currency,
+            new ExponentialCost(BigNumber.TEN.pow(3500), 500 / Math.log10(2)));
+        resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
+        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.8^{" + resonanceGammaUpgrade.level + "}");
+        resonanceGammaUpgrade.isAvailable = false;
     }
 
     theory.setMilestoneCost(new CustomCost(total => BigNumber.from(getCustomCost(total))));
@@ -1357,6 +1398,377 @@ var init = () => {
         }
     }
 
+
+    class ChallengeSix extends System{
+        constructor(){
+            super();
+            this.systemId = 6;
+            this.name = "Dirac Delta";
+            this.phase = 0;
+            this.amplitude = 0;
+            this.impulses = 0;
+            this.isUnlocked = false;
+            this.currency = BigNumber.ZERO;
+            this.laplaceCurrency = BigNumber.ZERO;
+            this.maxRho = BigNumber.TEN.pow(0);
+            this.goal = BigNumber.TEN.pow(23);
+            this.fireButton = ui.createButton({
+                text: "Fire Impulse",
+                onClicked: () => this.fireImpulse()
+            });
+            this.menu = ui.createPopup({
+                isPeekable: true,
+                title: "Dirac Delta",
+                content: ui.createStackLayout({
+                    children: [
+                        ui.createLatexLabel({
+                            text: () => Utils.getMath("\\theta = " + this.phase.toFixed(2)
+                                + ", \\ R = " + this.amplitude.toFixed(1)
+                                + ", \\ \\omega = " + this.getOmega().toFixed(2))
+                        }),
+                        this.fireButton
+                    ]
+                })
+            });
+
+            this.c1 = {
+                internalId: 1,
+                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                costModel: new ExponentialCost(10, Math.log2(1.8)),
+                laplaceUpgrade: false,
+            }
+            this.c2 = {
+                internalId: 2,
+                description: (_) => Utils.getMath("c_{2} = 3^{" + this.c2.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                costModel: new ExponentialCost(750, Math.log2(9)),
+                laplaceUpgrade: false
+            }
+            this.c1s = {
+                internalId: 3,
+                description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                costModel: new ExponentialCost(100, Math.log2(3)),
+                laplaceUpgrade: true
+            }
+            this.c2s = {
+                internalId: 4,
+                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
+                laplaceUpgrade: true
+            }
+            this.omega = {
+                internalId: 5,
+                description: (_) => Utils.getMath("\\omega = 1.1^{" + this.omega.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("\\omega =" + this.getOmega(this.omega.upgrade.level).toFixed(2), "\\omega=" + this.getOmega(this.omega.upgrade.level + amount).toFixed(2)),
+                costModel: new ExponentialCost(100, Math.log2(3)),
+                laplaceUpgrade: true
+            }
+            this.damping = {
+                internalId: 6,
+                description: (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.9^{" + this.damping.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("\\gamma =" + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma=" + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
+                costModel: new ExponentialCost(1000, Math.log2(3)),
+                laplaceUpgrade: true
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.omega, this.damping];
+            for (var upgrade of this.upgrades) {
+                let temp = upgradeFactory(this.systemId, upgrade, this);
+                upgrade.upgrade = temp;
+            }
+        }
+
+        getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
+        getC2(level) { return BigNumber.THREE.pow(level); }
+        getC1S(level) { return BigNumber.E.pow(level * 0.5); }
+        getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
+        getOmega(level = this.omega.upgrade.level) { return Math.pow(1.1, level); }
+        getGamma(level = this.damping.upgrade.level) { return 0.02 * Math.pow(0.9, level); }
+
+        // Resonance: an impulse fired in phase (theta = 0) adds 2 to the
+        // amplitude R; firing off phase adds 2*cos(theta), so a badly
+        // timed impulse can damp the oscillator instead. R decays at
+        // rate gamma. Each impulse grants c1*c2*e^R rho instantly.
+        // There is no passive rho growth: q_t is a train of impulses.
+        fireImpulse() {
+            if (laplaceActive || activeSystemId != 6) return;
+            this.amplitude = Math.max(0, this.amplitude + 2 * Math.cos(this.phase));
+            this.impulses += 1;
+            this.currency += this.getC1(this.c1.upgrade.level)
+                * this.getC2(this.c2.upgrade.level)
+                * BigNumber.E.pow(this.amplitude);
+            if (this.currency > this.maxRho) this.maxRho = this.currency;
+        }
+
+        tick(elapsedTime, _) {
+            let dt = elapsedTime;
+            if (laplaceActive){
+                // L{delta(t)} = 1: constant Lambda production.
+                this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * dt;
+            }
+            else{
+                this.phase += this.getOmega() * dt;
+                this.amplitude *= Math.exp(-this.getGamma() * dt);
+                if (this.phase >= 2 * Math.PI) {
+                    this.phase %= 2 * Math.PI;
+                }
+            }
+            if (this.currency > this.maxRho){
+                this.maxRho = this.currency
+            }
+        }
+
+        unlockCondition() {
+            return getConvolutionCompletions() >= 2;
+        }
+
+        unlockConditionLatex() {
+            return `\\alpha \\leq -0.2`;
+        }
+
+        rewardsList() {
+            return [
+                `Resonance: fire impulses in phase in the main equation to multiply $\\dot{\\rho}$ by $e^R$.`,
+            ];
+        }
+
+        isCleared(){
+            return this.maxRho >= this.goal;
+        }
+
+        primaryEquation() {
+            theory.primaryEquationHeight = 82;
+            let result = "\\begin{matrix}";
+            if (!laplaceActive) {
+                result += "q_t = \\delta(t) \\\\";
+                result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
+            }
+            else {
+                result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
+                result += "\\\\ q_s = \\mathcal{L}\\{\\delta(t)\\} = 1";
+            }
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        secondaryEquation() {
+            theory.secondaryEquationHeight = 100;
+            theory.secondaryEquationScale = 1.4;
+            let result = "\\begin{matrix}"
+            result += "\\theta = " + this.phase.toFixed(2)
+                + ", \\ R = " + this.amplitude.toFixed(1)
+                + ", \\ \\omega = " + this.getOmega().toFixed(2);
+            result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                + " / " + this.goal.toString();
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        tertiaryEquation() {
+            return "\\text{impulses} = " + this.impulses
+                + ", \\ \\gamma = " + this.getGamma().toFixed(4);
+        }
+
+        getInternalState() {
+            return JSON.stringify({
+                phase: `${this.phase}`,
+                amplitude: `${this.amplitude}`,
+                impulses: `${this.impulses}`,
+                isUnlocked: `${this.isUnlocked}`,
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
+            })
+        }
+
+        setInternalState(state) {
+            let values = JSON.parse(state);
+            if(values.phase) { this.phase = parseFloat(values.phase); }
+            if(values.amplitude) { this.amplitude = parseFloat(values.amplitude); }
+            if(values.impulses) { this.impulses = parseInt(values.impulses); }
+            if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
+        }
+
+        processPublish(){
+            resetUpgrades(this.upgrades);
+            this.phase = 0;
+            this.amplitude = 0;
+            this.impulses = 0;
+            this.currency = BigNumber.ZERO;
+            this.laplaceCurrency = BigNumber.ZERO;
+            this.maxRho = BigNumber.TEN.pow(0);
+        }
+    }
+
+    class ChallengeSeven extends System{
+        constructor(){
+            super();
+            this.systemId = 7;
+            this.name = "Multiplicative Calculus";
+            this.t = 0;
+            this.isUnlocked = false;
+            this.currency = BigNumber.ONE;
+            this.laplaceCurrency = BigNumber.ONE;
+            this.maxRho = BigNumber.ONE;
+            this.goal = BigNumber.TEN.pow(60);
+
+            this.c1 = {
+                internalId: 1,
+                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                costModel: new ExponentialCost(10, Math.log2(1.8)),
+                laplaceUpgrade: false,
+            }
+            this.c2 = {
+                internalId: 2,
+                description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                costModel: new ExponentialCost(750, Math.log2(9)),
+                laplaceUpgrade: false
+            }
+            this.c1s = {
+                internalId: 3,
+                description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                costModel: new ExponentialCost(100, Math.log2(3)),
+                laplaceUpgrade: true
+            }
+            this.c2s = {
+                internalId: 4,
+                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
+                laplaceUpgrade: true
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s];
+            for (var upgrade of this.upgrades) {
+                let temp = upgradeFactory(this.systemId, upgrade, this);
+                upgrade.upgrade = temp;
+            }
+        }
+
+        getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
+        getC2(level) { return BigNumber.from(1.8).pow(level); }
+        getC1S(level) { return BigNumber.E.pow(level * 0.5); }
+        getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
+        // Multiplicative calculus: integration is a product, so each
+        // tick multiplies rho by e^(k dt) instead of adding to it.
+        // k grows with banked Phi, so revisits reach further.
+        getK() {
+            return 0.006 * this.getC1(this.c1.upgrade.level).toNumber()
+                * this.getC2(this.c2.upgrade.level).toNumber()
+                * (1 + phiDex / 100);
+        }
+        getKS() {
+            return 0.006 * this.getC1S(this.c1s.upgrade.level).toNumber()
+                * Math.pow(this.getC2S(this.c2s.upgrade.level).toNumber(), 2) * 0.5
+                * (1 + phiDex / 100);
+        }
+
+        tick(elapsedTime, _) {
+            let dt = elapsedTime;
+            if (laplaceActive){
+                // q_s = 1/s at s = 2; Lambda also grows multiplicatively.
+                this.laplaceCurrency *= BigNumber.E.pow(this.getKS() * dt);
+            }
+            else{
+                this.t += dt;
+                this.currency *= BigNumber.E.pow(this.getK() * dt);
+            }
+            if (this.currency > this.maxRho){
+                this.maxRho = this.currency
+            }
+        }
+
+        unlockCondition() {
+            return systems[0].currency >= BigNumber.TEN.pow(6000);
+        }
+
+        unlockConditionLatex() {
+            return `\\rho > 1e6000`;
+        }
+
+        rewardsList() {
+            return [
+                `Bank $\\Phi$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
+                `Each completion banks $0.35 \\cdot (\\text{dex reached} / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
+                `Current $\\Phi = 10^{${phiDex.toFixed(2)}}$. Revisit after pushing the main game to bank more.`,
+            ];
+        }
+
+        isCleared(){
+            return this.maxRho >= this.goal;
+        }
+
+        primaryEquation() {
+            theory.primaryEquationHeight = 82;
+            let result = "\\begin{matrix}";
+            if (!laplaceActive) {
+                result += "\\rho \\leftarrow \\rho \\cdot e^{k \\, dt} \\\\";
+                result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100) \\\\";
+            }
+            else {
+                result += "\\Lambda \\leftarrow \\Lambda \\cdot e^{k_s \\, dt} \\\\";
+                result += "k_s = 0.003 \\, c_{1s} c_{2s}^2 (1 + \\log_{10}\\Phi / 100), \\ q_s = \\frac{1}{s}";
+            }
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        secondaryEquation() {
+            theory.secondaryEquationHeight = 100;
+            theory.secondaryEquationScale = 1.4;
+            let result = "\\begin{matrix}"
+            result += "k = " + this.getK().toFixed(4)
+                + ", \\ \\Phi = 10^{" + phiDex.toFixed(2) + "}";
+            result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                + " / " + this.goal.toString();
+            result += "\\end{matrix}"
+            return result;
+        }
+
+        tertiaryEquation() {
+            return "t = " + this.t.toFixed(2)
+                + ", \\ k_s = " + this.getKS().toFixed(4);
+        }
+
+        getInternalState() {
+            return JSON.stringify({
+                t: `${this.t}`,
+                isUnlocked: `${this.isUnlocked}`,
+                currency: `${this.currency.toBase64String()}`,
+                laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
+                maxRho: `${this.maxRho.toBase64String()}`
+            })
+        }
+
+        setInternalState(state) {
+            let values = JSON.parse(state);
+            if(values.t) { this.t = parseFloat(values.t); }
+            if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
+            if(values.currency) this.currency = parseBigNumBSF(values.currency);
+            if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
+            if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
+        }
+
+        processPublish(){
+            resetUpgrades(this.upgrades);
+            this.t = 0;
+            this.currency = BigNumber.ONE;
+            this.laplaceCurrency = BigNumber.ONE;
+            this.maxRho = BigNumber.ONE;
+        }
+    }
+
+
     class MainSystem extends System {
         constructor() {
             super();
@@ -1493,7 +1905,7 @@ var init = () => {
         getOmega() { return (this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level)); }
         tick(elapsedTime, multiplier) {
             let dt = BigNumber.from(elapsedTime * multiplier);
-            let bonus = theory.publicationMultiplier;
+            let bonus = theory.publicationMultiplier * (isChallengeCleared[6] ? BigNumber.TEN.pow(phiDex) : BigNumber.ONE);
             if(automationEnabled){
                 timer += elapsedTime;
                 if(laplaceActive && timer / 60 >= sDomainTime){
@@ -1515,7 +1927,18 @@ var init = () => {
             else {
                 this.t += this.getTDot(this.tdot.upgrade.level) * dt;
                 this.q = this.getC3(this.c3.upgrade.level) * (1 - BigNumber.E.pow(-1 * this.t));
-                this.currency += bonus * this.getOmega().pow(1 + isChallengeCleared[3] * (1 + this.t).log10() / 450)
+                if (isChallengeCleared[5]) {
+                    resonancePhase += getResonanceOmega() * elapsedTime;
+                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * elapsedTime);
+                    if (resonancePhase >= 2 * Math.PI) {
+                        resonancePhase %= 2 * Math.PI;
+                        // Automation unlocks once alpha is maxed; this is
+                        // deliberately not mentioned in Assignment 6.
+                        if (convolutionAlpha <= -1) fireResonanceImpulse();
+                    }
+                }
+                this.currency += bonus * BigNumber.E.pow(isChallengeCleared[5] ? resonanceAmplitude : 0)
+                * this.getOmega().pow(1 + isChallengeCleared[3] * (1 + this.t).log10() / 450)
                 * this.getLambda(this.lambda.upgrade.level).pow(1 + this.lambdaExponent.upgrade.level * 0.05) * this.getC1(this.c1.upgrade.level).pow(1 + c1Exponent.level * 0.05) * this.getC2(this.c2.upgrade.level) * this.q * dt;
             }
 
@@ -1555,6 +1978,7 @@ var init = () => {
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} "  + c1ExponentText + " c_{2} " + (laplaceTransformUnlock.level > 0? "\\lambda" + lambdaExponentText : "")  + " q_t";
                 if (isChallengeCleared[2] == 1) result += "\\Omega" + omegaExponentText;
+                if (isChallengeCleared[5] == 1) result += "e^{R}";
                 result += "\\\\ q_t = c_{3}(1-e^{-t})"
                 if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_t \\omega_s"
             }
@@ -1606,7 +2030,7 @@ var init = () => {
 
     }
     
-    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree, new ChallengeFour(), new ChallengeFive()]
+    systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree, new ChallengeFour(), new ChallengeFive(), new ChallengeSix(), new ChallengeSeven()]
 }
 
 // Essentially performs a reset of the given upgrades without a publish
@@ -1636,6 +2060,9 @@ var updateAvailability = () => {
     systems[3].resetC1SandC2S.isAvailable = activeSystemId == 3;
     systems[4].resetT.isAvailable = activeSystemId == 4;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
+    if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
+    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1;
+    if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
 /**
@@ -1751,6 +2178,10 @@ var getInternalState = () => {
         systems: state,
         completedChallenges: isChallengeCleared,
         convolutionAlpha: convolutionAlpha,
+        resonancePhase: resonancePhase,
+        resonanceAmplitude: resonanceAmplitude,
+        phiDex: phiDex,
+        lastA7MainDex: lastA7MainDex,
         laplaceActive: laplaceActive,
         activeSystemId: activeSystemId,
         timer: timer,
@@ -1785,6 +2216,10 @@ var setInternalState = (state) => {
             convolutionAlpha = Math.max(-1, Math.min(0, parseFloat(values.convolutionAlpha)));
             if (systems[5]) systems[5].updateGoal();
         }
+        if('resonancePhase' in values) resonancePhase = parseFloat(values.resonancePhase);
+        if('resonanceAmplitude' in values) resonanceAmplitude = parseFloat(values.resonanceAmplitude);
+        if('phiDex' in values) phiDex = parseFloat(values.phiDex);
+        if('lastA7MainDex' in values) lastA7MainDex = parseFloat(values.lastA7MainDex);
         if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
         if('timer' in values) timer = parseFloat(values.timer);
         if('tDomainTime' in values) {
@@ -1838,6 +2273,33 @@ var laplaceButton = ui.createButton({
         changeLaplace(!laplaceActive);
         updateAvailability();
     },
+    column: 0,
+});
+
+var resonanceMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Resonance",
+    content: ui.createStackLayout({
+        children: [
+            ui.createLatexLabel({
+                text: () => Utils.getMath("\\theta = " + resonancePhase.toFixed(2)
+                    + ", \\ R = " + resonanceAmplitude.toFixed(1)
+                    + " / " + getResonanceCap())
+            }),
+            ui.createButton({
+                text: "Fire Impulse",
+                onClicked: () => fireResonanceImpulse()
+            })
+        ]
+    })
+});
+
+var resonanceButton = ui.createButton({
+    text: "Resonance",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
+    onClicked: () => resonanceMenu.show(),
+    isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
     column: 0,
 });
 
@@ -1969,7 +2431,7 @@ var laplaceAutomationMenu = ui.createPopup({
 
 var createChallengePlayPopup = (parent, i) => {
     var challenge = systems[i];
-    var isCompleted = challenge.maxRho >= challenge.goal || (i == 5 && convolutionAlpha < 0);
+    var isCompleted = challenge.maxRho >= challenge.goal || (i == 5 && convolutionAlpha < 0) || (i == 7 && phiDex > 0);
 
     let menu;
     let grid = ui.createGrid({
@@ -2168,6 +2630,16 @@ var challengeCompletionMenu = () => {
                                 if(activeSystemId == 5 && convolutionAlpha > -1) {
                                     convolutionAlpha = Math.max(-1, Math.round((convolutionAlpha - 0.1) * 10) / 10);
                                 }
+                                // Assignment 7 is repeatable: bank Phi
+                                // based on rho reached and main progress
+                                // since the last completion.
+                                if(activeSystemId == 7) {
+                                    let mainDex = getMainRhoDex();
+                                    let a7Dex = systems[7].maxRho.max(BigNumber.ONE).log10().toNumber();
+                                    phiDex += 0.35 * (a7Dex / 60)
+                                        * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
+                                    lastA7MainDex = mainDex;
+                                }
                             }
                             startChallenge(0);
                             menu.hide();
@@ -2236,12 +2708,15 @@ var getEquationOverlay = () => {
                     if (activeSystemId == 1){
                         systems[1].menu.show();
                     }
+                    else if (activeSystemId == 6){
+                        systems[6].menu.show();
+                    }
                     else {
                         laplaceAutomationMenu.show();
                     }
                 }
             },
-            isVisible: () => activeSystemId == 0 && isChallengeCleared[0] == 1 || activeSystemId == 1,
+            isVisible: () => activeSystemId == 0 && isChallengeCleared[0] == 1 || activeSystemId == 1 || activeSystemId == 6,
         }),
         ui.createFrame({
             isVisible: () => activeSystemId != 0,
@@ -2298,6 +2773,7 @@ var getCurrencyBarDelegate = () => {
                     laplaceButton,
                     challengeMenuButton,
                     handInButton,
+                    resonanceButton,
                 ],
                 isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
