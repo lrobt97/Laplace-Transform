@@ -20,7 +20,7 @@ var name = "Laplace Transforms";
 // hard-capped: publications stop increasing Pi beyond that point and
 // the theory hits a wall there. Simulated pacing: Assignment 1 inside
 // a week, all ten Convolution completions at about 100 days.
-const piCapDex = 742;
+const piCapDex = 950;
 var getTauDex = (rhoDex) => rhoDex <= 2000 ? 0.05 * rhoDex
     : rhoDex <= 8000 ? 100 + (rhoDex - 2000) / 15
     : 500 + 0.05 * (rhoDex - 8000);
@@ -54,8 +54,8 @@ var resonanceAmplitude = 0;
 var resonanceCapUpgrade;
 var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
-var getResonanceOmega = () => Math.pow(1.25, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
-var getResonanceGamma = () => 0.02 * Math.pow(0.8, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
+var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
+var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 100 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
 var fireResonanceImpulse = () => {
     if (!isChallengeCleared[5] || laplaceActive || activeSystemId != 0) return;
@@ -71,12 +71,12 @@ var phiDex = 0;
 var lastA7MainDex = 0;
 var a7Completions = 0;
 // Pi* unlocks after first Assignment 7 completion: an additional
-// publication multiplier Pi* = (rho_max / 10^5000)^(0.008 + 0.0005x),
+// publication multiplier Pi* = (rho_max / 10^5000)^(0.012 + 0.00075x),
 // where x is the Phi exponent. Banking Phi makes Pi* scaling less harsh.
 var getPiStarDex = () => isChallengeCleared[6]
-    ? (0.008 + 0.0005 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
+    ? (0.012 + 0.00075 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
-var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.3 * convolutionAlpha;
+var getPiExponent = () => 0.1 + piExponent.level * 0.1;
 
 const parseBigNumBSF = (str) => {
     try {
@@ -170,12 +170,12 @@ var init = () => {
         resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
             new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
         resonanceOmegaUpgrade.getDescription = (_) => "Increase resonance frequency";
-        resonanceOmegaUpgrade.getInfo = (_) => Utils.getMath("\\omega = 1.25^{" + resonanceOmegaUpgrade.level + "}");
+        resonanceOmegaUpgrade.getInfo = (_) => Utils.getMath("\\omega = 1.05^{" + resonanceOmegaUpgrade.level + "}");
         resonanceOmegaUpgrade.isAvailable = false;
         resonanceGammaUpgrade = theory.createPermanentUpgrade(7, currency,
             new ExponentialCost(BigNumber.TEN.pow(3500), 500 / Math.log10(2)));
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
-        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.8^{" + resonanceGammaUpgrade.level + "}");
+        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
     }
 
@@ -1316,10 +1316,10 @@ var init = () => {
         rewardsList() {
             let rewards = [
                 `Each completion decreases $\\alpha$ by 0.1 (minimum -1), making $q_t$ grow slower.`,
-                `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: adds ${(-0.3 * convolutionAlpha).toFixed(2)} to the $\\Pi$ exponent in the $\\Lambda$ equation.`,
+                `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, adding ${(-0.3 * (convolutionAlpha - 0.1)).toFixed(2)} to the $\\Pi$ exponent.`);
+                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier.`);
             }
             return rewards;
         }
@@ -1724,7 +1724,7 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.008 + 0.0005x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
+                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
                 `Each completion increases the exponent $x$ by $0.18 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
                 `Current exponent $x = ${phiDex.toFixed(2)}$. Revisit after pushing the main game to increase it further.`,
             ];
@@ -1949,6 +1949,7 @@ var init = () => {
                 this.s += this.t * (1 - BigNumber.E.pow(-dt));
                 this.t = this.t * BigNumber.E.pow(-dt);
                 this.laplaceCurrency += bonus.pow(getPiExponent()) * this.getOmega()
+                * BigNumber.TWO.pow(getConvolutionCompletions())
                 * this.getQS() * dt;
             }
             else {
@@ -2143,7 +2144,7 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
 var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)"
-    + (isChallengeCleared[6] ? " \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.008 + 0.0005x}" : "");
+    + (isChallengeCleared[6] ? " \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.012 + 0.00075x}" : "");
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2346,10 +2347,10 @@ var tauInfoMenu = ui.createPopup({
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 100 + (\\log_{10} \\rho - 2000)/15 \\quad (10^{2000} < \\rho \\leq 10^{8000})") }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 500 + 0.05(\\log_{10} \\rho - 8000) \\quad (\\rho > 10^{8000})") }),
                 ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{742}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}") }),
-                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{742}$, reached at $\\rho = 10^{5000}$." }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}") }),
+                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at $\\rho = 10^{5000}$." }),
                 ui.createLatexLabel({ text: () => isChallengeCleared[6]
-                    ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.008 + 0.0005x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
+                    ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
                     : "A later assignment softens this cap." }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\rho_{\\max} = " + getMainRhoDex().toFixed(1) + ", \\ \\log_{10} \\tau = " + theory.tau.max(BigNumber.ONE).log10().toNumber().toFixed(1)) }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = " + theory.publicationMultiplier.toString() + (isChallengeCleared[6] ? ", \\ \\Pi^* = 10^{" + getPiStarDex().toFixed(1) + "}, \\ x = " + phiDex.toFixed(2) : "")) }),
@@ -2655,7 +2656,7 @@ var challengeCompletionMenu = () => {
                                     let pending = systems[7].pendingCompletions;
                                     for (let i = 0; i < pending; i++) {
                                         let goalDex = 60 + 10 * (a7Completions + i);
-                                        phiDex += 0.18 * (Math.min(goalDex, 90) / 60)
+                                        phiDex += 0.235 * (Math.min(goalDex, 90) / 60)
                                             * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
                                     }
                                     a7Completions += pending;
