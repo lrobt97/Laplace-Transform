@@ -2568,97 +2568,30 @@ var createChallengeMenu = () => {
         title: "Assignments",
     })
 
-    challengeGrid = []
-    for (let i = 1; i < systems.length; i++){
-        let title = ui.createLatexLabel({
-            row: 0,
+    let buttons = [];
+    for (let i = 1; i < systems.length; i++) {
+        const index = i;
+        buttons.push(ui.createButton({
+            heightRequest: 48,
             text: () => {
-                if (i > 1 && !systems[i - 1].isUnlocked) {
-                    return `???`;
+                let name = (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name;
+                if (!systems[index].isUnlocked) {
+                    return name + " - Locked";
                 }
-
-                return `${systems[i].name}`;
+                return name + " - max rho " + BigNumber.from(systems[index].maxRho).toString(2)
+                    + " / " + systems[index].goal.toString(2);
             },
-            fontSize: 12,
-            horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
-            verticalOptions: LayoutOptions.END,
-        });
-
-        let progress = ui.createLatexLabel({
-            row: 1,
-            text: () => {
-                let progressText = `\\max{\\rho} = `;
-                if (systems[i].maxRho >= systems[i].goal) {
-                    progressText += `${systems[i].goal} \\quad (${BigNumber.from(systems[i].maxRho).toString(2)})`;
-                } else {
-                    progressText += BigNumber.from(systems[i].maxRho).toString(2);
-                }
-
-                if (!systems[i].isUnlocked) {
-                    progressText = `\\text{Locked}`;
-                    if (i > 1 && systems[i - 1].isUnlocked) {
-                        progressText += `\\text{: } ${systems[i].unlockConditionLatex()}`;
-                    }
-                }
-
-                return Utils.getMath(progressText);
-            },
-            textColor: Color.TEXT_MEDIUM,
-            fontSize: 10,
-            horizontalOptions: LayoutOptions.CENTER_AND_EXPAND,
-            verticalOptions: LayoutOptions.END,
-        });
-
-        let grid = ui.createGrid({
-            rowDefinitions: ["*", "*"],
-            rowSpacing: 0,
-            children: [
-                ui.createFrame({
-                    row: 0,
-                    borderColor: Color.TRANSPARENT,
-                    backgroundColor: Color.TRANSPARENT,
-                    content: title,
-                }),
-                ui.createFrame({
-                    row: 1,
-                    borderColor: Color.TRANSPARENT,
-                    backgroundColor: Color.TRANSPARENT,
-                    content: progress,
-                    margin: new Thickness(0, 0, 0, 2),
-                }),
-            ]
-        });
-
-        challengeGrid.push(ui.createFrame({
-            heightRequest: 40,
-            padding: new Thickness(0, 3, 0, 3),
-            content: grid,
-            onTouched: (e) => {
-                if (e.type.isReleased() && systems[i].isUnlocked) {
-                    createChallengePlayPopup(menu, i).show();
+            onClicked: () => {
+                if (systems[index].isUnlocked) {
+                    createChallengePlayPopup(menu, index).show();
                 }
             },
         }));
     }
 
     menu.content = ui.createStackLayout({
-        children: [
-            ui.createBox({
-                heightRequest: 2,
-            }),
-            ui.createFrame({
-                padding: new Thickness(10),
-                content: ui.createScrollView({
-                    heightRequest: 320,
-                    content: ui.createStackLayout({
-                        spacing: 5,
-                        children: [
-                            ...challengeGrid
-                        ],
-                    }),
-                }),
-            }),
-        ]
+        spacing: 5,
+        children: buttons,
     })
 
     return menu;
