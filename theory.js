@@ -2375,7 +2375,8 @@ var resonanceMenu = ui.createPopup({
             ui.createLatexLabel({
                 text: () => Utils.getMath("\\theta = " + resonancePhase.toFixed(2)
                     + ", \\ R = " + resonanceAmplitude.toFixed(1)
-                    + " / " + getResonanceCap())
+                    + " / " + getResonanceCap()
+                    + ", \\ \\cos\\theta = " + Math.cos(resonancePhase).toFixed(2))
             }),
             ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^R$." }),
             ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays." }),
