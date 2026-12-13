@@ -2156,8 +2156,12 @@ var updateAvailability = () => {
  */
 var debugTickCount = 0;
 var debugError = "";
+var debugElapsed = 0;
+var debugMultiplier = 0;
 var tick = (elapsedTime, multiplier) => {
     debugTickCount++;
+    debugElapsed = elapsedTime;
+    debugMultiplier = multiplier;
     try {
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier); // TEST BRANCH: main 1000x, assignments real time
     currency.value = systems[activeSystemId].currency;
@@ -2190,7 +2194,7 @@ var getSecondaryEquation = () => {
  * @returns {String} LaTeX equation
  */
 var getTertiaryEquation = () => {
-    return systems[activeSystemId].tertiaryEquation() + ", tick=" + debugTickCount + (debugError ? ", err=" + debugError : "");
+    return systems[activeSystemId].tertiaryEquation() + ", tick=" + debugTickCount + ", dt=" + debugElapsed + ", mult=" + debugMultiplier + ", lap=" + laplaceActive + ", timer=" + timer.toFixed(1) + (debugError ? ", err=" + debugError : "");
 };
 
 /**
