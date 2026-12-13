@@ -1521,8 +1521,8 @@ var init = () => {
 
             this.tBoost = {
                 internalId: 9,
-                description: (_) => Utils.getMath("\\text{Lambda boost} = 2^{" + this.tBoost.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\text{boost} =" + Math.pow(2, this.tBoost.upgrade.level), "\\text{boost}=" + Math.pow(2, this.tBoost.upgrade.level + amount)),
+                description: (_) => Utils.getMath("\\lambda = 2^{" + this.tBoost.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("\\lambda =" + Math.pow(2, this.tBoost.upgrade.level), "\\lambda=" + Math.pow(2, this.tBoost.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(10)),
                 laplaceUpgrade: false
             }
@@ -1554,7 +1554,7 @@ var init = () => {
             this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level)
                 * this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2)
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level)
                 * BigNumber.E.pow(this.amplitude);
             if (this.currency > this.maxRho) this.maxRho = this.currency;
         }
