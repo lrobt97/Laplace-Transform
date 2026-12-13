@@ -33,7 +33,7 @@ var version = "1.6.1-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
-var uiAccent = () => Color.fromHex("#4ECDC4");
+var uiAccent = () => Color.SELECTION_SELECTED; // theme-aware: adapts to light/grey/dark mode
 var uiCard = (children) => ui.createFrame({
     cornerRadius: 12, hasShadow: false,
     borderColor: Color.BORDER, backgroundColor: Color.MEDIUM_BACKGROUND,
@@ -2668,12 +2668,12 @@ var createChallengeMenu = () => {
                 text: () => {
                     let name = (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name;
                     if (!systems[index].isUnlocked) {
-                        return "\\text{" + name + " - Locked}";
+                        return name + " - Locked";
                     }
-                    return "\\text{" + name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "") + "} \\quad \\rho_{\\max} = "
+                    return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "") + "  $\\rho_{\\max} = "
                         + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber(), isChallengeCleared[index - 1] == 1 ? systems[index].goal.log10().toNumber() : 0)).toString(2)
-                        + " / " + systems[index].goal.toString(2)
-                        + (isChallengeCleared[index - 1] == 1 ? " \\quad \\text{- Completed}" : "");
+                        + " / " + systems[index].goal.toString(2) + "$"
+                        + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
                 }
             }),
             onTouched: (e) => {
