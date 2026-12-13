@@ -2609,6 +2609,13 @@ var createChallengeMenu = () => {
     return menu;
 }
 
+var isSystemCleared = (id) => {
+    let system = systems[id];
+    if (system && typeof system.isCleared === "function") return system.isCleared();
+    if (id == 7) return system.pendingCompletions > 0;
+    return system.maxRho >= system.goal;
+};
+
 var challengeCompletionMenu = () => {
     let menu = ui.createPopup({
         title: "Hand-In Assignment",
@@ -2630,9 +2637,9 @@ var challengeCompletionMenu = () => {
                         column:0,
                     }),
                     ui.createButton({
-                        text: () => systems[activeSystemId].isCleared()? "Complete" : "Exit",
+                        text: () => isSystemCleared(activeSystemId)? "Complete" : "Exit",
                         onClicked: () => {
-                            if(systems[activeSystemId].isCleared()) {
+                            if(isSystemCleared(activeSystemId)) {
                                 isChallengeCleared[activeSystemId - 1] = 1;
                                 // Assignment 5 is repeatable: each completion
                                 // decreases the banked alpha by 0.1, minimum -1.
