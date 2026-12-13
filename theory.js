@@ -33,7 +33,7 @@ var version = "1.6.1-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
-var uiAccent = () => Color.SELECTION_SELECTED; // theme-aware: adapts to light/grey/dark mode
+var uiAccent = () => Color.fromHex("#D97706"); // amber: readable on light, grey and dark themes
 var uiCard = (children) => ui.createFrame({
     cornerRadius: 12, hasShadow: false,
     borderColor: Color.BORDER, backgroundColor: Color.MEDIUM_BACKGROUND,
