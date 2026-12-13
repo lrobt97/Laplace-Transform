@@ -1278,7 +1278,7 @@ var init = () => {
         // completion needs more main-game progress and the tenth
         // requires rho e5800. Goal rises 0.5 dex per completion.
         updateGoal() {
-            this.goal = BigNumber.TEN.pow(50);
+            this.goal = BigNumber.TEN.pow(25 + 2.5 * getConvolutionCompletions());
         }
 
         unlockRhoDex() {
