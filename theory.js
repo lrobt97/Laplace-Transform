@@ -2344,7 +2344,7 @@ var tauInfoMenu = ui.createPopup({
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
                 ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right)" + (isChallengeCleared[6] ? " \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}" : "")) }),
-                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at $\\rho = 10^{5000}$." }),
+                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$." }),
                 ui.createLatexLabel({ text: () => isChallengeCleared[6]
                     ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
                     : "A later assignment softens this cap." }),
