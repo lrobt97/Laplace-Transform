@@ -1527,7 +1527,7 @@ var init = () => {
                 laplaceUpgrade: false
             }
 
-            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.omega, this.damping, this.rCap, this.tBoost];
+            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.damping, this.rCap, this.tBoost];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
                 upgrade.upgrade = temp;
@@ -1538,7 +1538,7 @@ var init = () => {
         getC2(level) { return BigNumber.THREE.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        getOmega(level = this.omega && this.omega.upgrade ? this.omega.upgrade.level : 0) { return Math.pow(0.9, level); }
+        getOmega() { return 1; }
         getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.02 * Math.pow(0.9, level); }
         getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return 5 + 5 * level; }
 
