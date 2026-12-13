@@ -1244,7 +1244,23 @@ var init = () => {
                 laplaceUpgrade: true
             }
 
-            this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s];
+            this.lambda = {
+                internalId: 6,
+                description: (_) => Utils.getMath("\\lambda = 1 + " + this.lambda.upgrade.level + "/10"),
+                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda=" + this.getLambda(this.lambda.upgrade.level + amount)),
+                costModel: new ExponentialCost(100, Math.log2(4)),
+                laplaceUpgrade: true
+            }
+
+            this.sUpgrade = {
+                internalId: 7,
+                description: (_) => Utils.getMath("s = 2 \\cdot 0.9^{" + this.sUpgrade.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("s =" + this.getS(this.sUpgrade.upgrade.level), "s=" + this.getS(this.sUpgrade.upgrade.level + amount)),
+                costModel: new ExponentialCost(1000, Math.log2(50)),
+                laplaceUpgrade: false
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.lambda, this.sUpgrade];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
                 // this creates a 'pointer' to the real upgrade within the object instance
@@ -1282,7 +1298,9 @@ var init = () => {
                 / gamma(this.getAlpha() + 2));
         }
         // q_s = 1/s^(alpha+2) evaluated at s = 2
-        getQS() { return BigNumber.from(Math.pow(2, -(this.getAlpha() + 2))); }
+        getLambda(level) { return 1 + level / 10; }
+        getS(level) { return 2 * Math.pow(0.9, level); }
+        getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 2))); }
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
@@ -1295,7 +1313,7 @@ var init = () => {
                 this.q = this.getC3(this.c3.upgrade.level) * this.getQT();
                 this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level) * this.q
-                * this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2)
+                * this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getLambda(this.lambda.upgrade.level)
                 * theory.publicationMultiplier.pow(0.008) * dt;
             }
 
