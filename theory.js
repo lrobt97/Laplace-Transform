@@ -31,6 +31,34 @@ var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
 var version = "1.6.1-test-sped-up";
 var currency;
+
+// ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
+var uiAccent = () => Color.fromHex("#4ECDC4");
+var uiCard = (children) => ui.createFrame({
+    cornerRadius: 12, hasShadow: false,
+    borderColor: Color.BORDER, backgroundColor: Color.MEDIUM_BACKGROUND,
+    padding: new Thickness(12, 10, 12, 10), margin: new Thickness(0, 4, 0, 4),
+    content: ui.createStackLayout({ spacing: 8, children: children })
+});
+var uiHeading = (text) => ui.createLabel({
+    text: text, fontSize: 15, fontAttributes: FontAttributes.BOLD,
+    textColor: uiAccent(), horizontalTextAlignment: TextAlignment.CENTER,
+    margin: new Thickness(0, 2, 0, 2)
+});
+var uiDivider = () => ui.createBox({
+    heightRequest: 1, color: uiAccent(), opacity: 0.5,
+    margin: new Thickness(8, 4, 8, 4)
+});
+var uiInfo = (text) => ui.createLatexLabel({ text: text, fontSize: 13 });
+var uiPrimaryButton = (text, onClicked) => ui.createButton({
+    text: text, onClicked: onClicked, cornerRadius: 10, borderWidth: 1,
+    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+    textColor: Color.TEXT, fontSize: 15, heightRequest: 48,
+    margin: new Thickness(0, 4, 0, 4)
+});
+var uiMenuStack = (children) => ui.createStackLayout({
+    spacing: 6, padding: new Thickness(6, 4, 6, 4), children: children
+});
 var laplaceActive = false;
 var activeSystemId = 0;
 var systems = []
@@ -475,18 +503,18 @@ var init = () => {
             let menu = ui.createPopup({
                 isPeekable: true,
                 title: "Value of t Adjustment",
-                content: ui.createStackLayout({
-                    children: [
-                        ui.createLatexLabel({
-                            text: this.valueOfTText
-                        }),
+                content: uiMenuStack([
+                    uiHeading("Trigonometry"),
+                    uiCard([
+                        ui.createLatexLabel({ text: this.valueOfTText }),
                         this.tSlider,
-                        ui.createLabel({
-                            text: "Pause Challenge"
-                        }),
+                    ]),
+                    uiDivider(),
+                    uiCard([
+                        ui.createLabel({ text: "Pause Challenge", fontSize: 14, horizontalTextAlignment: TextAlignment.CENTER }),
                         this.pauseSwitch
-                    ]
-                })
+                    ])
+                ])
             });
 
             return menu;
@@ -1441,15 +1469,13 @@ var init = () => {
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.TEN.pow(0);
             this.goal = BigNumber.TEN.pow(25);
-            this.fireButton = ui.createButton({
-                text: "Fire Impulse",
-                onClicked: () => this.fireImpulse()
-            });
+            this.fireButton = uiPrimaryButton("Fire Impulse", () => this.fireImpulse());
             this.menu = ui.createPopup({
                 isPeekable: true,
                 title: "Dirac Delta",
-                content: ui.createStackLayout({
-                    children: [
+                content: uiMenuStack([
+                    uiHeading("Dirac Delta"),
+                    uiCard([
                         ui.createLatexLabel({
                             text: () => Utils.getMath("\\theta = " + this.phase.toFixed(2)
                                 + ", \\ R = " + this.amplitude.toFixed(1)
@@ -1460,8 +1486,8 @@ var init = () => {
                         ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
                         ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
                         ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
-                    ]
-                })
+                    ])
+                ])
             });
 
             this.c1 = {
@@ -2377,8 +2403,9 @@ var laplaceButton = ui.createButton({
 var resonanceMenu = ui.createPopup({
     isPeekable: true,
     title: "Resonance",
-    content: ui.createStackLayout({
-        children: [
+    content: uiMenuStack([
+        uiHeading("Resonance"),
+        uiCard([
             ui.createLatexLabel({
                 text: () => Utils.getMath("\\theta = " + resonancePhase.toFixed(2)
                     + ", \\ R = " + resonanceAmplitude.toFixed(1)
@@ -2388,12 +2415,9 @@ var resonanceMenu = ui.createPopup({
             ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^R$." }),
             ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays." }),
             ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
-            ui.createButton({
-                text: "Fire Impulse",
-                onClicked: () => fireResonanceImpulse()
-            })
-        ]
-    })
+            uiPrimaryButton("Fire Impulse", () => fireResonanceImpulse())
+        ])
+    ])
 });
 
 var resonanceButton = ui.createButton({
@@ -2411,9 +2435,9 @@ var tauInfoMenu = ui.createPopup({
     title: "Tau and Publication Multiplier",
     content: ui.createScrollView({
         heightRequest: 360,
-        content: ui.createStackLayout({
-            spacing: 8,
-            children: [
+        content: uiMenuStack([
+            uiHeading("τ and Publication Multiplier"),
+            uiCard([
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
                 ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
@@ -2424,8 +2448,8 @@ var tauInfoMenu = ui.createPopup({
                     : "A later assignment softens this cap." }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\rho_{\\max} = " + getMainRhoDex().toFixed(1) + ", \\ \\log_{10} \\tau = " + theory.tau.max(BigNumber.ONE).log10().toNumber().toFixed(1)) }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = " + theory.publicationMultiplier.toString() + (isChallengeCleared[6] ? ", \\ \\Pi^* = 10^{" + getPiStarDex().toFixed(1) + "}, \\ x = " + phiDex.toFixed(2) : "")) }),
-            ]
-        })
+            ])
+        ])
     })
 });
 
@@ -2476,8 +2500,9 @@ var startChallenge = (challengeId) => {
 var laplaceAutomationMenu = ui.createPopup({
     isPeekable: true,
     title: "Automated Laplace Transform Settings",
-    content: ui.createStackLayout({
-        children: [
+    content: uiMenuStack([
+        uiHeading("Automation"),
+        uiCard([
            ui.createLatexLabel({
                 text: "Time in $t$ domain"
             }),
@@ -2560,8 +2585,8 @@ var laplaceAutomationMenu = ui.createPopup({
                     }),
                 ],
             }),
-        ]
-    })
+        ])
+    ])
 });
 
 var createChallengePlayPopup = (parent, i) => {
@@ -2624,12 +2649,7 @@ var createChallengePlayPopup = (parent, i) => {
     
     menu = ui.createPopup({
         title: `${challenge.name}`,
-        content: ui.createStackLayout({
-            children: [
-                ...children,
-                grid,
-            ]
-        })
+        content: uiMenuStack([uiCard(children), grid])
     });
     return menu;
 };
@@ -2639,7 +2659,9 @@ var createChallengeMenu = () => {
     for (let i = 1; i < systems.length; i++) {
         const index = i;
         buttons.push(ui.createButton({
-            heightRequest: 48,
+            heightRequest: 52, cornerRadius: 10, borderWidth: 1,
+            borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
+            textColor: Color.TEXT, fontSize: 14, margin: new Thickness(0, 3, 0, 3),
             text: () => {
                 let name = (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name;
                 if (!systems[index].isUnlocked) {
@@ -2658,13 +2680,13 @@ var createChallengeMenu = () => {
                     ui.createPopup({
                         isPeekable: true,
                         title: (index > 1 && !systems[index - 1].isUnlocked) ? "???" : systems[index].name,
-                        content: ui.createStackLayout({
-                            spacing: 8,
-                            children: [
-                                ui.createLatexLabel({ text: "Locked. Unlock condition:" }),
+                        content: uiMenuStack([
+                            uiHeading("Locked"),
+                            uiCard([
+                                ui.createLatexLabel({ text: "Unlock condition:" }),
                                 ui.createLatexLabel({ text: () => Utils.getMath(systems[index].unlockConditionLatex()) }),
-                            ]
-                        })
+                            ])
+                        ])
                     }).show();
                 }
             },
@@ -2674,10 +2696,7 @@ var createChallengeMenu = () => {
     let menu = ui.createPopup({
         isPeekable: true,
         title: "Assignments",
-        content: ui.createStackLayout({
-            spacing: 5,
-            children: buttons,
-        })
+        content: uiMenuStack([uiHeading("Assignments"), uiDivider(), ...buttons])
     })
 
     return menu;
@@ -2695,8 +2714,9 @@ var challengeCompletionMenu = () => {
         title: "Hand-In Assignment",
     })
     
-    menu.content = ui.createStackLayout({
-        children: [
+    menu.content = uiMenuStack([
+        uiHeading("Hand-In Assignment"),
+        uiCard([
             ui.createGrid({
                 columnDefinitions: ["20*", "15*", "auto"],
                 children: [
@@ -2742,12 +2762,14 @@ var challengeCompletionMenu = () => {
                             menu.hide();
                         },
                         row:2,
-                        column:0
+                        column:0, cornerRadius: 10, borderWidth: 1,
+                        borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+                        heightRequest: 48
                     })
                 ]
             })
-        ]
-    })
+        ])
+    ]);
     return menu;
 }
 
