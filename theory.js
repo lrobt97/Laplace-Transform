@@ -1559,16 +1559,14 @@ var init = () => {
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
+            this.phase += this.getOmega() * dt;
+            this.amplitude *= Math.exp(-this.getGamma() * dt);
+            if (this.phase >= 2 * Math.PI) this.phase %= 2 * Math.PI;
             if (laplaceActive){
                 // L{delta(t)} = 1: constant Lambda production.
                 this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level) * 10 * dt;
             }
             else{
-                this.phase += this.getOmega() * dt;
-                this.amplitude *= Math.exp(-this.getGamma() * dt);
-                if (this.phase >= 2 * Math.PI) {
-                    this.phase %= 2 * Math.PI;
-                }
             }
             if (this.currency > this.maxRho){
                 this.maxRho = this.currency
