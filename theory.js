@@ -2123,7 +2123,7 @@ var init = () => {
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += theory.latexSymbol + "=\\max\\rho^{\\text{piecewise}} \\\\";
+                result += theory.latexSymbol + " = f(\\rho_{\\max}) \\\\";
                 if (isChallengeCleared[5] == 1) result += "R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ") \\\\";
                 result += "\\end{matrix}"
                 return result;
