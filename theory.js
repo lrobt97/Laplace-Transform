@@ -662,7 +662,7 @@ var init = () => {
         tick(elapsedTime, _) {
             let dt = elapsedTime;
             if (laplaceActive){
-                if (this.timeMachine.upgrade.level > 0) this.t = (this.t - dt).max(-100);
+                if (this.timeMachine.upgrade.level > 0) this.t = (this.t - dt).max(-1000);
                 this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level) * this.getQS() * dt;
             }
             else{
