@@ -1369,7 +1369,7 @@ var init = () => {
             theory.secondaryEquationScale = 1.4;
             let result = "\\begin{matrix}"
             if (laplaceActive) {
-                result += "s = 2, \\ \\alpha = " + this.getAlpha().toFixed(1);
+                result += "s = " + this.getS(this.sUpgrade.upgrade.level).toPrecision(3) + ", \\ \\alpha = " + this.getAlpha().toFixed(1);
                 result += "\\\\ \\mathcal{L}\\{g_{\\alpha}\\} = \\frac{1}{s^{\\alpha}}";
             }
             else {
