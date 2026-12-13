@@ -64,7 +64,7 @@ var fireResonanceImpulse = () => {
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // Assignment 7 reward: banked multiplicative publication multiplier Phi.
-// Each completion banks dex(Phi) += 0.35 * (dex reached in A7 / 60),
+// Each completion banks dex(Phi) += 0.25 * (min(dex reached in A7, 90) / 60),
 // scaled by main-game progress since the last completion, so the loop
 // of revisiting A7 and pushing the main game paces the endgame.
 var phiDex = 0;
@@ -1702,7 +1702,7 @@ var init = () => {
         rewardsList() {
             return [
                 `Bank $\\Phi$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
-                `Each completion banks $0.35 \\cdot (\\min(\\text{dex reached}, 90) / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
+                `Each completion banks $0.25 \\cdot (\\min(\\text{dex reached}, 90) / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
                 `Current $\\Phi = 10^{${phiDex.toFixed(2)}}$. Revisit after pushing the main game to bank more.`,
             ];
         }
@@ -2639,7 +2639,7 @@ var challengeCompletionMenu = () => {
                                 if(activeSystemId == 7) {
                                     let mainDex = getMainRhoDex();
                                     let a7Dex = systems[7].maxRho.max(BigNumber.ONE).log10().toNumber();
-                                    phiDex += 0.35 * (Math.min(a7Dex, 90) / 60)
+                                    phiDex += 0.25 * (Math.min(a7Dex, 90) / 60)
                                         * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
                                     lastA7MainDex = mainDex;
                                 }
