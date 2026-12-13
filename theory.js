@@ -1491,8 +1491,8 @@ var init = () => {
         getC2(level) { return BigNumber.THREE.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        getOmega(level = this.omega.upgrade.level) { return Math.pow(1.1, level); }
-        getGamma(level = this.damping.upgrade.level) { return 0.02 * Math.pow(0.9, level); }
+        getOmega(level = this.omega && this.omega.upgrade ? this.omega.upgrade.level : 0) { return Math.pow(1.1, level); }
+        getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.02 * Math.pow(0.9, level); }
 
         // Resonance: an impulse fired in phase (theta = 0) adds 2 to the
         // amplitude R; firing off phase adds 2*cos(theta), so a badly
