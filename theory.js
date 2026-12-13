@@ -1054,7 +1054,7 @@ var init = () => {
             {
                 this.resetT.description = Utils.getMath("t \\leftarrow 30");
                 this.resetT.info = Utils.getMath("t \\leftarrow 30");
-                this.resetT.maxLevel = 4;
+                this.resetT.maxLevel = 6;
                 this.resetT.boughtOrRefunded = (_) => this.t = 30;
 
             }
