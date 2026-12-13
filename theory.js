@@ -56,11 +56,14 @@ var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
 var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
 var getResonanceGamma = () => 0.1 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
-var getResonanceCap = () => 10 + 100 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
+var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
+// Impulse swing scales with the cap, so R caps in a similar number of
+// well-timed presses at any cap level.
+var getResonanceSwing = () => getResonanceCap() / 5;
 var fireResonanceImpulse = () => {
     if (!isChallengeCleared[5] || laplaceActive || activeSystemId != 0) return;
     resonanceAmplitude = Math.max(0, Math.min(getResonanceCap(),
-        resonanceAmplitude + 10 * Math.cos(resonancePhase)));
+        resonanceAmplitude + getResonanceSwing() * Math.cos(resonancePhase)));
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // Assignment 7 reward: banked multiplicative publication multiplier Phi.
@@ -163,9 +166,9 @@ var init = () => {
 
     {
         resonanceCapUpgrade = theory.createPermanentUpgrade(5, currency,
-            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e100)));
-        resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 100";
-        resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap());
+            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e500)));
+        resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 2 and impulse swing proportionally";
+        resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + "\\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
         resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
             new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
@@ -1275,7 +1278,7 @@ var init = () => {
         // completion needs more main-game progress and the tenth
         // requires rho e5800. Goal rises 0.5 dex per completion.
         updateGoal() {
-            this.goal = BigNumber.TEN.pow(24 + 0.5 * getConvolutionCompletions());
+            this.goal = BigNumber.TEN.pow(50);
         }
 
         unlockRhoDex() {
