@@ -2472,9 +2472,9 @@ var bookMenu = ui.createPopup({
     content: uiMenuStack([
         uiHeading("Reference"),
         uiDivider(),
-        uiPrimaryButton("Resonance", () => { bookMenu.hide(); resonanceMenu.show(); }),
-        uiPrimaryButton("τ / Π info", () => { bookMenu.hide(); tauInfoMenu.show(); }),
-        uiPrimaryButton("Automation settings", () => { bookMenu.hide(); laplaceAutomationMenu.show(); }),
+        uiPrimaryButton("Resonance", () => resonanceMenu.show()),
+        uiPrimaryButton("τ / Π info", () => tauInfoMenu.show()),
+        uiPrimaryButton("Automation settings", () => laplaceAutomationMenu.show()),
     ])
 });
 
