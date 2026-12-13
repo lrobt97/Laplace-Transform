@@ -2115,7 +2115,8 @@ var init = () => {
                 // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "\\dot{t} = -t \\\\"
-                result += "\\dot{s} = \\dot{t}"
+                result += "\\dot{s} = \\dot{t} \\\\"
+                if (isChallengeCleared[5] == 1) result += "R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ") \\\\";
                 result += "\\end{matrix}"
                 return result
             }
@@ -2123,6 +2124,7 @@ var init = () => {
                 // Default case
                 let result = "\\begin{matrix}"
                 result += theory.latexSymbol + "=\\max\\rho^{\\text{piecewise}} \\\\";
+                if (isChallengeCleared[5] == 1) result += "R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ") \\\\";
                 result += "\\end{matrix}"
                 return result;
             }
@@ -2421,10 +2423,10 @@ var resonanceMenu = ui.createPopup({
 });
 
 var resonanceButton = ui.createButton({
-    text: "Resonance",
+    text: "Fire Impulse",
     horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
     margin: new Thickness(5, 0, 5, 0),
-    onClicked: () => resonanceMenu.show(),
+    onClicked: () => fireResonanceImpulse(),
     isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
     column: 0,
     row: 1,
@@ -2458,9 +2460,23 @@ var tauInfoButton = ui.createButton({
     horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
     margin: new Thickness(5, 0, 5, 0),
     onClicked: () => tauInfoMenu.show(),
-    row: 2,
+    isVisible: () => activeSystemId == 0,
+    column: 1,
+    row: 1,
 });
 
+
+var bookMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Reference",
+    content: uiMenuStack([
+        uiHeading("Reference"),
+        uiDivider(),
+        uiPrimaryButton("Resonance", () => { bookMenu.hide(); resonanceMenu.show(); }),
+        uiPrimaryButton("τ / Π info", () => { bookMenu.hide(); tauInfoMenu.show(); }),
+        uiPrimaryButton("Automation settings", () => { bookMenu.hide(); laplaceAutomationMenu.show(); }),
+    ])
+});
 
 var challengeMenuButton = ui.createButton({
     text: "Assignments",
@@ -2483,6 +2499,7 @@ var handInButton = ui.createButton({
     },
     isVisible: () => activeSystemId != 0,
     column: 1,
+    row: 0,
 });
 
 
@@ -2823,7 +2840,7 @@ var getEquationOverlay = () => {
             backgroundColor: Color.TRANSPARENT,
             borderColor: Color.TRANSPARENT,
             content: ui.createImage({
-                source: () => activeSystemId == 6 ? ImageSource.INFO : ImageSource.SETTINGS,
+                source: () => activeSystemId == 6 ? ImageSource.INFO : activeSystemId == 0 ? ImageSource.BOOK : ImageSource.SETTINGS,
                 aspect: Aspect.ASPECT_FIT,
                 useTint: true,
             }),
@@ -2835,12 +2852,15 @@ var getEquationOverlay = () => {
                     else if (activeSystemId == 6){
                         systems[6].menu.show();
                     }
+                    else if (activeSystemId == 0){
+                        bookMenu.show();
+                    }
                     else {
                         laplaceAutomationMenu.show();
                     }
                 }
             },
-            isVisible: () => activeSystemId == 0 && isChallengeCleared[0] == 1 || activeSystemId == 1 || activeSystemId == 6,
+            isVisible: () => activeSystemId == 0 || activeSystemId == 1 || activeSystemId == 6,
         }),
         ui.createFrame({
             isVisible: () => activeSystemId != 0,
@@ -2901,7 +2921,6 @@ var getCurrencyBarDelegate = () => {
                 ],
                 isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
-            tauInfoButton,
             ui.createFrame({
                 row: 3,
                 heightRequest: 2,
