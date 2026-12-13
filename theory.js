@@ -1603,7 +1603,10 @@ var init = () => {
         }
 
         tertiaryEquation() {
-            return "\\text{impulses} = " + this.impulses
+            let c = Math.cos(this.phase);
+            let hint = laplaceActive ? "" : (c > 0.9 ? ", \\ \\text{FIRE NOW}" : (c > 0.5 ? ", \\ \\text{nearly in phase}" : (c < -0.5 ? ", \\ \\text{wait - out of phase}" : "")));
+            return "\\cos\\theta = " + c.toFixed(2) + hint
+                + ", \\ \\text{impulses} = " + this.impulses
                 + ", \\ \\gamma = " + this.getGamma().toFixed(4);
         }
 
@@ -1975,8 +1978,14 @@ var init = () => {
             if (laplaceActive) {
                 this.s += this.t * (1 - BigNumber.E.pow(-dt));
                 this.t = this.t * BigNumber.E.pow(-dt);
+                if (isChallengeCleared[5]) {
+                    resonancePhase += getResonanceOmega() * elapsedTime;
+                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * elapsedTime);
+                    if (resonancePhase >= 2 * Math.PI) resonancePhase %= 2 * Math.PI;
+                }
                 this.laplaceCurrency += bonus.pow(getPiExponent()) * this.getOmega()
                 * BigNumber.TWO.pow(getConvolutionCompletions())
+                * BigNumber.E.pow(isChallengeCleared[5] ? resonanceAmplitude / 2 : 0)
                 * this.getQS() * dt;
             }
             else {
@@ -2040,6 +2049,7 @@ var init = () => {
             else {
                 result += "\\dot{\\Lambda} = \\Pi ^{" + piExponentText + "} q_{s}^{-1}"
                 if (getConvolutionCompletions() > 0) result += "2^{" + getConvolutionCompletions() + "}";
+                if (isChallengeCleared[5] == 1) result += "e^{R/2}";
                 if (isChallengeCleared[2] == 1) result += "\\Omega";
                 result += "\\\\ \\ q_s = \\frac{1}{c_{1s}c_{2s}^2 s(s+1)}"
                 if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_t \\omega_s"
