@@ -1353,7 +1353,7 @@ var init = () => {
                 result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
                 result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 2}}";
             }
             result += "\\end{matrix}"
@@ -1453,7 +1453,7 @@ var init = () => {
                         this.fireButton,
                         ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2c_{1s}c_{2s}^2e^R$." }),
                         ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
-                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10 \\cdot 2^{\\text{boost}} c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\delta(t)\\} = 1$. Spend $\\Lambda$ on $\\omega$, $\\gamma$ and $R_{\\max}$." }),
+                result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
                     ]
                 })
             });
@@ -1553,8 +1553,7 @@ var init = () => {
             this.impulses += 1;
             this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level)
-                * this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level)
+                * Math.pow(2, this.tBoost.upgrade.level)
                 * BigNumber.E.pow(this.amplitude);
             if (this.currency > this.maxRho) this.maxRho = this.currency;
         }
@@ -1563,8 +1562,7 @@ var init = () => {
             let dt = elapsedTime;
             if (laplaceActive){
                 // L{delta(t)} = 1: constant Lambda production.
-                this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * Math.pow(2, this.tBoost.upgrade.level) * 10 * dt;
+                * Math.pow(2, this.tBoost.upgrade.level)
             }
             else{
                 this.phase += this.getOmega() * dt;
@@ -1600,12 +1598,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t = \lambda\\delta(t) \\\\";
-                result += "\\Delta\\rho = c_{1} c_{2} c_{1s} c_{2s}^2 e^{R} \\text{ per impulse} \\\\";
+                result += "q_t = \\lambda\\delta(t) \\\\";
+                result += "\\Delta\\rho = \\lambda c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
-                result += "\\\\ q_s = \\mathcal{L}\\{\\delta(t)\\} = \lambda";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
+                result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
             }
             result += "\\end{matrix}"
             return result;
@@ -1794,7 +1792,7 @@ var init = () => {
                 result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 \\, c_{1s} c_{2s}^2 q_s \\\\";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
                 result += "q_s = \\frac{1}{s}, \\ s = 2, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
