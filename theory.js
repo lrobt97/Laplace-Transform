@@ -2336,14 +2336,12 @@ var tauInfoMenu = ui.createPopup({
     isPeekable: true,
     title: "Tau and Publication Multiplier",
     content: ui.createScrollView({
-        heightRequest: 420,
+        heightRequest: 360,
         content: ui.createStackLayout({
             spacing: 8,
             children: [
-                ui.createLatexLabel({ text: () => Utils.getMath("\\tau \\text{ is piecewise in } \\log_{10} \\rho_{\\max}:") }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 0.05 \\log_{10} \\rho \\quad (\\rho \\leq 10^{2000})") }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 100 + (\\log_{10} \\rho - 2000)/15 \\quad (10^{2000} < \\rho \\leq 10^{8000})") }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = 500 + 0.05(\\log_{10} \\rho - 8000) \\quad (\\rho > 10^{8000})") }),
+                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
                 ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
                 ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}") }),
                 ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at $\\rho = 10^{5000}$." }),
