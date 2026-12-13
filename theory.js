@@ -669,7 +669,7 @@ var init = () => {
                 this.t = (this.t + dt).min(3600);
                 this.q = ((this.t.sign) ** (this.getN(this.n.upgrade.level)) 
                 * this.t.abs().pow(this.getN(this.n.upgrade.level)) * 
-                BigNumber.E.pow(this.getLambda(this.lambda.upgrade.level) * this.t)).max(BigNumber.from(-1e6));
+                BigNumber.E.pow(this.getLambda(this.lambda.upgrade.level) * this.t)).max(BigNumber.from(-1e18));
                 this.currency += this.getC1(this.c1.upgrade.level) * this.getC2(this.c2.upgrade.level) * (BigNumber.ONE - this.q).max(BigNumber.ZERO) * dt;
                 this.currency = this.currency.max(BigNumber.ZERO);
             }
