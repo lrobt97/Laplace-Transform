@@ -55,12 +55,12 @@ var resonanceCapUpgrade;
 var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
 var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
-var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
+var getResonanceGamma = () => 0.1 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 100 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
 var fireResonanceImpulse = () => {
     if (!isChallengeCleared[5] || laplaceActive || activeSystemId != 0) return;
     resonanceAmplitude = Math.max(0, Math.min(getResonanceCap(),
-        resonanceAmplitude + 2 * Math.cos(resonancePhase)));
+        resonanceAmplitude + 10 * Math.cos(resonancePhase)));
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // Assignment 7 reward: banked multiplicative publication multiplier Phi.
@@ -163,7 +163,7 @@ var init = () => {
 
     {
         resonanceCapUpgrade = theory.createPermanentUpgrade(5, currency,
-            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e10)));
+            new ExponentialCost(BigNumber.TEN.pow(3300), Math.log2(1e100)));
         resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 100";
         resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap());
         resonanceCapUpgrade.isAvailable = false;
@@ -175,7 +175,7 @@ var init = () => {
         resonanceGammaUpgrade = theory.createPermanentUpgrade(7, currency,
             new ExponentialCost(BigNumber.TEN.pow(3500), 500 / Math.log10(2)));
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
-        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
+        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.1 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
     }
 
@@ -1240,15 +1240,15 @@ var init = () => {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
-                costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
+                costModel: new FirstFreeCost(new ExponentialCost(250, Math.log2(3))),
                 laplaceUpgrade: true
             }
 
             this.lambda = {
                 internalId: 6,
-                description: (_) => Utils.getMath("\\lambda = 1 + " + this.lambda.upgrade.level + "/10"),
+                description: (_) => Utils.getMath("\\lambda = 1 + " + this.lambda.upgrade.level + "/2"),
                 info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda =" + this.getLambda(this.lambda.upgrade.level + amount)),
-                costModel: new ExponentialCost(100, Math.log2(4)),
+                costModel: new ExponentialCost(25, Math.log2(4)),
                 laplaceUpgrade: true
             }
 
@@ -1298,7 +1298,7 @@ var init = () => {
                 / gamma(this.getAlpha() + 2));
         }
         // q_s = 1/s^(alpha+2) evaluated at s = 2
-        getLambda(level) { return 1 + level / 10; }
+        getLambda(level) { return 1 + level / 2; }
         getS(level) { return 2 * Math.pow(0.9, level); }
         getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 2))); }
 
@@ -1306,7 +1306,7 @@ var init = () => {
             let dt = elapsedTime;
             if (laplaceActive){
                 this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getQS() * 10 * dt;
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getQS() * 30 * dt;
             }
             else{
                 this.t += dt;
@@ -1353,7 +1353,7 @@ var init = () => {
                 result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
                 result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 2}}";
             }
             result += "\\end{matrix}"
@@ -1599,7 +1599,7 @@ var init = () => {
                 result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
                 result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
             }
             result += "\\end{matrix}"
@@ -1789,7 +1789,7 @@ var init = () => {
                 result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
                 result += "q_s = \\frac{1}{s}, \\ s = 2, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
