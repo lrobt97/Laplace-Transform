@@ -1600,12 +1600,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t = \\delta(t) \\\\";
+                result += "q_t = \lambda\\delta(t) \\\\";
                 result += "\\Delta\\rho = c_{1} c_{2} c_{1s} c_{2s}^2 e^{R} \\text{ per impulse} \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = c_{1s} c_{2s}^2 q_s";
-                result += "\\\\ q_s = \\mathcal{L}\\{\\delta(t)\\} = 1";
+                result += "\\\\ q_s = \\mathcal{L}\\{\\delta(t)\\} = \lambda";
             }
             result += "\\end{matrix}"
             return result;
