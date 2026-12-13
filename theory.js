@@ -1257,15 +1257,15 @@ var init = () => {
         // Repeatable with a fixed goal: each completion decreases the
         // banked alpha by 0.1 (minimum -1), which makes q_t grow slower.
         // Rho production takes a Pi^0.008 multiplier, and repeat n
-        // unlocks at main rho e(3000 + round(2000n/9)), so each
+        // unlocks at main rho e(3000 + round(2800n/9)), so each
         // completion needs more main-game progress and the tenth
-        // requires rho e5000, where Pi reaches its cap.
+        // requires rho e5800. Goal rises 0.5 dex per completion.
         updateGoal() {
-            this.goal = BigNumber.TEN.pow(24);
+            this.goal = BigNumber.TEN.pow(24 + 0.5 * getConvolutionCompletions());
         }
 
         unlockRhoDex() {
-            return 3000 + Math.round(2000 * Math.min(getConvolutionCompletions(), 9) / 9);
+            return 3000 + Math.round(2800 * Math.min(getConvolutionCompletions(), 9) / 9);
         }
 
         getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
@@ -1873,7 +1873,7 @@ var init = () => {
                 internalId: 9,
                 description: (_) => Localization.getUpgradeIncCustomExpDesc("\\dot{t}", 0.01),
                 info: (_) => Localization.getUpgradeIncCustomExpInfo("\\dot{t}", 0.01),
-                costModel: new ExponentialCost(BigNumber.TEN.pow(900), Math.log2(1e5)),
+                costModel: new ExponentialCost(BigNumber.TEN.pow(820), Math.log2(1e5)),
                 laplaceUpgrade: false,
                 isAvailable: false
             }
