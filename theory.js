@@ -1317,7 +1317,7 @@ var init = () => {
                 this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level) * this.q
                 * this.getLambda(this.lambda.upgrade.level)
-                * theory.publicationMultiplier.div(BigNumber.TEN.pow(559)).pow(0.022) * dt;
+                * (theory.publicationMultiplier / BigNumber.TEN.pow(559)).pow(0.022) * dt;
             }
 
             if (this.currency > this.maxRho){
