@@ -1615,7 +1615,7 @@ var init = () => {
             this.t = 0;
             this.isUnlocked = false;
             this.currency = BigNumber.ONE;
-            this.laplaceCurrency = BigNumber.ONE;
+            this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
             this.goal = BigNumber.TEN.pow(60);
 
@@ -1663,21 +1663,24 @@ var init = () => {
         // tick multiplies rho by e^(k dt) instead of adding to it.
         // k grows with banked Phi, so revisits reach further.
         getK() {
+            // Lambda banked in the s-domain feeds back into k, so
+            // transforming is worthwhile: k *= (1 + log10(1+Lambda)/10).
             return 0.006 * this.getC1(this.c1.upgrade.level).toNumber()
                 * this.getC2(this.c2.upgrade.level).toNumber()
-                * (1 + phiDex / 100);
+                * (1 + phiDex / 100)
+                * (1 + (BigNumber.ONE + this.laplaceCurrency).log10().toNumber() / 10);
         }
-        getKS() {
-            return 0.006 * this.getC1S(this.c1s.upgrade.level).toNumber()
-                * Math.pow(this.getC2S(this.c2s.upgrade.level).toNumber(), 2) * 0.5
-                * (1 + phiDex / 100);
+        getLambdaRate() {
+            return this.getC1S(this.c1s.upgrade.level)
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * 10;
         }
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
             if (laplaceActive){
-                // q_s = 1/s at s = 2; Lambda also grows multiplicatively.
-                this.laplaceCurrency *= BigNumber.E.pow(this.getKS() * dt);
+                // q_s = 1/s at s = 2. Lambda accumulates additively and
+                // boosts k in the t-domain.
+                this.laplaceCurrency += this.getLambdaRate() * dt;
             }
             else{
                 this.t += dt;
@@ -1699,7 +1702,7 @@ var init = () => {
         rewardsList() {
             return [
                 `Bank $\\Phi$, a multiplicative publication multiplier applied alongside capped $\\Pi$.`,
-                `Each completion banks $0.35 \\cdot (\\text{dex reached} / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
+                `Each completion banks $0.35 \\cdot (\\min(\\text{dex reached}, 90) / 60)$ dex of $\\Phi$, scaled by main-game progress since your last completion.`,
                 `Current $\\Phi = 10^{${phiDex.toFixed(2)}}$. Revisit after pushing the main game to bank more.`,
             ];
         }
@@ -1713,11 +1716,11 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\rho \\leftarrow \\rho \\cdot e^{k \\, dt} \\\\";
-                result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100) \\\\";
+                result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
             }
             else {
-                result += "\\Lambda \\leftarrow \\Lambda \\cdot e^{k_s \\, dt} \\\\";
-                result += "k_s = 0.003 \\, c_{1s} c_{2s}^2 (1 + \\log_{10}\\Phi / 100), \\ q_s = \\frac{1}{s}";
+                result += "\\dot{\\Lambda} = 10 \\, c_{1s} c_{2s}^2 q_s \\\\";
+                result += "q_s = \\frac{1}{s}, \\ s = 2, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
             return result;
@@ -1737,7 +1740,7 @@ var init = () => {
 
         tertiaryEquation() {
             return "t = " + this.t.toFixed(2)
-                + ", \\ k_s = " + this.getKS().toFixed(4);
+                + ", \\ \\dot{\\Lambda} = " + this.getLambdaRate().toString();
         }
 
         getInternalState() {
@@ -2636,7 +2639,7 @@ var challengeCompletionMenu = () => {
                                 if(activeSystemId == 7) {
                                     let mainDex = getMainRhoDex();
                                     let a7Dex = systems[7].maxRho.max(BigNumber.ONE).log10().toNumber();
-                                    phiDex += 0.35 * (a7Dex / 60)
+                                    phiDex += 0.35 * (Math.min(a7Dex, 90) / 60)
                                         * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
                                     lastA7MainDex = mainDex;
                                 }
