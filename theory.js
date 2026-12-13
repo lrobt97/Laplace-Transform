@@ -46,6 +46,7 @@ var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
 // exponent = 0.1 + 0.1 * piExponent.level - 0.3 * convolutionAlpha,
 // so a maxed alpha (-1) adds +0.3 to that exponent.
 var convolutionAlpha = 0;
+var bestMaxRhoDex = [0,0,0,0,0,0,0,0]; // best max rho per assignment, for menu display
 // Assignment 6 reward: resonance in the main equation. Firing impulses
 // in phase with the oscillator builds amplitude R (capped, cap raised
 // by a permanent upgrade); rho production is multiplied by e^R.
@@ -1457,6 +1458,7 @@ var init = () => {
                         this.fireButton,
                         ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
                         ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
+                        ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
                         ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
                     ]
                 })
@@ -2269,6 +2271,7 @@ var getInternalState = () => {
         systems: state,
         completedChallenges: isChallengeCleared,
         convolutionAlpha: convolutionAlpha,
+        bestMaxRhoDex: bestMaxRhoDex,
         resonancePhase: resonancePhase,
         resonanceAmplitude: resonanceAmplitude,
         phiDex: phiDex,
@@ -2308,6 +2311,7 @@ var setInternalState = (state) => {
             convolutionAlpha = Math.max(-1, Math.min(0, parseFloat(values.convolutionAlpha)));
             if (systems[5]) systems[5].updateGoal();
         }
+        if('bestMaxRhoDex' in values) bestMaxRhoDex = values.bestMaxRhoDex;
         if('resonancePhase' in values) resonancePhase = parseFloat(values.resonancePhase);
         if('resonanceAmplitude' in values) resonanceAmplitude = parseFloat(values.resonanceAmplitude);
         if('phiDex' in values) phiDex = parseFloat(values.phiDex);
@@ -2642,7 +2646,7 @@ var createChallengeMenu = () => {
                     return name + " - Locked";
                 }
                 return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
-                    + " - max rho " + BigNumber.from(systems[index].maxRho).toString(2)
+                    + " - max rho " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber())).toString(2)
                     + " / " + systems[index].goal.toString(2)
                     + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
             },
@@ -2733,6 +2737,7 @@ var challengeCompletionMenu = () => {
                                     lastA7MainDex = mainDex;
                                 }
                             }
+                            bestMaxRhoDex[activeSystemId] = Math.max(bestMaxRhoDex[activeSystemId] || 0, systems[activeSystemId].maxRho.log10().toNumber());
                             startChallenge(0);
                             menu.hide();
                         },
