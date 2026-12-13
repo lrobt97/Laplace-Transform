@@ -1455,9 +1455,9 @@ var init = () => {
                                 + ", \\ \\omega = " + this.getOmega().toFixed(2))
                         }),
                         this.fireButton,
-                        ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = \\lambda c_1c_2e^R$." }),
+                        ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
                         ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
-                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\omega$, $\\gamma$ and $R_{\\max}$." }),
+                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
                     ]
                 })
             });
@@ -1553,7 +1553,7 @@ var init = () => {
         // There is no passive rho growth: q_t is a train of impulses.
         fireImpulse() {
             if (laplaceActive || activeSystemId != 6) return;
-            this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 1 * Math.cos(this.phase)));
+            this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 1.5 * Math.cos(this.phase)));
             this.impulses += 1;
             this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level)
