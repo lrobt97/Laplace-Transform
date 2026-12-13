@@ -1232,7 +1232,7 @@ var init = () => {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e4, Math.log2(3)),
+                costModel: new ExponentialCost(100, Math.log2(3)),
                 laplaceUpgrade: true
             }
 
@@ -1240,7 +1240,7 @@ var init = () => {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
-                costModel: new FirstFreeCost(new ExponentialCost(1e5, Math.log2(3))),
+                costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
                 laplaceUpgrade: true
             }
 
@@ -1288,13 +1288,14 @@ var init = () => {
             let dt = elapsedTime;
             if (laplaceActive){
                 this.laplaceCurrency += this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getQS() * dt;
+                * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getQS() * 10 * dt;
             }
             else{
                 this.t += dt;
                 this.q = this.getC3(this.c3.upgrade.level) * this.getQT();
                 this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level) * this.q
+                * this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2)
                 * theory.publicationMultiplier.pow(0.008) * dt;
             }
 
@@ -2141,8 +2142,9 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
-var getPublicationMultiplierFormula = (symbol) => "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)"
-    + (isChallengeCleared[6] ? " \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.012 + 0.00075x}" : "");
+var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
+    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right) \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.012 + 0.00075x}"
+    : "\\Pi = \\frac{" + symbol + "^{3}}{2}";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2343,8 +2345,8 @@ var tauInfoMenu = ui.createPopup({
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
                 ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right)" + (isChallengeCleared[6] ? " \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}" : "")) }),
-                ui.createLatexLabel({ text: "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$." }),
+                ui.createLatexLabel({ text: () => Utils.getMath(isChallengeCleared[6] ? "\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}" : "\\Pi = \\frac{\\tau^3}{2}") }),
+                ui.createLatexLabel({ text: () => isChallengeCleared[6] ? "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$." : "" }),
                 ui.createLatexLabel({ text: () => isChallengeCleared[6]
                     ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
                     : "A later assignment softens this cap." }),
