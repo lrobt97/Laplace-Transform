@@ -1498,6 +1498,16 @@ var init = () => {
                 laplaceUpgrade: true
             }
 
+            this.fireUpgrade = theory.createSingularUpgrade(this.systemId * 100 + 8, currency, new FreeCost());
+            {
+                this.fireUpgrade.description = Utils.getMath("\\text{Fire Impulse}");
+                this.fireUpgrade.info = Utils.getMath("\\text{Fire Impulse}");
+                this.fireUpgrade.bought = (_) => {
+                    this.fireImpulse();
+                    this.fireUpgrade.level = 0;
+                }
+            }
+
             this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.omega, this.damping];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
@@ -2105,6 +2115,7 @@ var updateAvailability = () => {
     systems[3].resetT.isAvailable = activeSystemId == 3;
     systems[3].resetC1SandC2S.isAvailable = activeSystemId == 3;
     systems[4].resetT.isAvailable = activeSystemId == 4;
+    systems[6].fireUpgrade.isAvailable = activeSystemId == 6 && !laplaceActive;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
     if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1;
