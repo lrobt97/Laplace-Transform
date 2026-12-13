@@ -820,7 +820,7 @@ var init = () => {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
                 info: (_) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e6, Math.log2(1.5)),
+                costModel: new ExponentialCost(1000, Math.log2(1.2)),
                 laplaceUpgrade: true,
                 refundable: true
             }
@@ -830,10 +830,10 @@ var init = () => {
             {
                 this.resetT.description = Utils.getMath("t \\leftarrow 0");
                 this.resetT.info = Utils.getMath("t \\leftarrow 0");
-                this.resetT.bought = (_) => {
+                this.resetT.maxLevel = 4;
+                this.resetT.boughtOrRefunded = (_) => {
                      this.t = 0;
                      this.q = BigNumber.ZERO;
-                     this.resetT.level = 0;
                 }
 
             }
