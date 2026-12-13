@@ -2136,9 +2136,9 @@ var updateAvailability = () => {
         systems[activeSystemId].upgrades[upgradeId].upgrade.isAvailable = systems[activeSystemId].upgrades[upgradeId].laplaceUpgrade == laplaceActive
     }
 
-    systems[0].tDotExponent.upgrade.isAvailable = isChallengeCleared[1] == 1 && !this.laplaceActive && activeSystemId == 0;
-    systems[0].omegaT.upgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[2] == 1 && !this.laplaceActive;
-    systems[0].omegaS.upgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[2] == 1 && this.laplaceActive;
+    systems[0].tDotExponent.upgrade.isAvailable = isChallengeCleared[1] == 1 && !laplaceActive && activeSystemId == 0;
+    systems[0].omegaT.upgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[2] == 1 && !laplaceActive;
+    systems[0].omegaS.upgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[2] == 1 && laplaceActive;
     systems[3].resetT.isAvailable = activeSystemId == 3;
     systems[3].resetC1SandC2S.isAvailable = activeSystemId == 3;
     systems[4].resetT.isAvailable = activeSystemId == 4;
