@@ -1488,7 +1488,7 @@ var init = () => {
             }
             this.omega = {
                 internalId: 5,
-                description: (_) => Utils.getMath("\\omega = 1.1^{" + this.omega.upgrade.level + "}"),
+                description: (_) => Utils.getMath("\\omega = 0.9^{" + this.omega.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\omega =" + this.getOmega(this.omega.upgrade.level).toFixed(2), "\\omega=" + this.getOmega(this.omega.upgrade.level + amount).toFixed(2)),
                 costModel: new ExponentialCost(100, Math.log2(3)),
                 laplaceUpgrade: true
@@ -1538,7 +1538,7 @@ var init = () => {
         getC2(level) { return BigNumber.THREE.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        getOmega(level = this.omega && this.omega.upgrade ? this.omega.upgrade.level : 0) { return Math.pow(1.1, level); }
+        getOmega(level = this.omega && this.omega.upgrade ? this.omega.upgrade.level : 0) { return Math.pow(0.9, level); }
         getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.02 * Math.pow(0.9, level); }
         getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return 5 + 5 * level; }
 
