@@ -1249,7 +1249,7 @@ var init = () => {
 
             this.lambda = {
                 internalId: 6,
-                description: (_) => Utils.getMath("\\lambda = 1 + " + this.lambda.upgrade.level + "/2"),
+                description: (_) => Utils.getMath("\\lambda = 3^{" + this.lambda.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda =" + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new ExponentialCost(25, Math.log2(4)),
                 laplaceUpgrade: true
@@ -1301,7 +1301,7 @@ var init = () => {
                 / gamma(this.getAlpha() + 2));
         }
         // q_s = 1/s^(alpha+2) evaluated at s = 2
-        getLambda(level) { return 1 + level / 2; }
+        getLambda(level) { return Math.pow(3, level); }
         getS(level) { return 2 * Math.pow(0.9, level); }
         getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 2))); }
 
@@ -1316,8 +1316,8 @@ var init = () => {
                 this.q = this.getC3(this.c3.upgrade.level) * this.getQT();
                 this.currency += this.getC1(this.c1.upgrade.level)
                 * this.getC2(this.c2.upgrade.level) * this.q
-                * this.getC1S(this.c1s.upgrade.level) * this.getC2S(this.c2s.upgrade.level).pow(2) * this.getLambda(this.lambda.upgrade.level)
-                * theory.publicationMultiplier.pow(0.008) * dt;
+                * this.getLambda(this.lambda.upgrade.level)
+                * theory.publicationMultiplier.div(BigNumber.TEN.pow(559)).pow(0.022) * dt;
             }
 
             if (this.currency > this.maxRho){
@@ -1352,7 +1352,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} c_{1s} c_{2s}^2 \\lambda q_t" + (getConvolutionCompletions() > 0 ? " \\Pi^{0.008}" : "") + " \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} \\lambda q_t" + (getConvolutionCompletions() > 0 ? " (\\Pi/10^{559})^{0.022}" : "") + " \\\\";
                 result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
             }
             else {
