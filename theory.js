@@ -49,21 +49,22 @@ var convolutionAlpha = 0;
 // Assignment 6 reward: resonance in the main equation. Firing impulses
 // in phase with the oscillator builds amplitude R (capped, cap raised
 // by a permanent upgrade); rho production is multiplied by e^R.
-var resonancePhase = 0;
+var resonancePhase = Math.PI; // initial phase: cos = -1, swings to peak
 var resonanceAmplitude = 0;
 var resonanceCapUpgrade;
 var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
 var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
-var getResonanceGamma = () => 0.1 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
+var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
 // Impulse swing scales with the cap, so R caps in a similar number of
 // well-timed presses at any cap level.
 var getResonanceSwing = () => getResonanceCap() / 5;
 var fireResonanceImpulse = () => {
-    if (!isChallengeCleared[5] || laplaceActive || activeSystemId != 0) return;
+    if (!isChallengeCleared[5] || activeSystemId != 0) return;
     resonanceAmplitude = Math.max(0, Math.min(getResonanceCap(),
         resonanceAmplitude + getResonanceSwing() * Math.cos(resonancePhase)));
+    resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // Assignment 7 reward: banked multiplicative publication multiplier Phi.
@@ -178,7 +179,7 @@ var init = () => {
         resonanceGammaUpgrade = theory.createPermanentUpgrade(7, currency,
             new ExponentialCost(BigNumber.TEN.pow(3500), 500 / Math.log10(2)));
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
-        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.1 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
+        resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
     }
 
@@ -1431,7 +1432,7 @@ var init = () => {
             super();
             this.systemId = 6;
             this.name = "Dirac Delta";
-            this.phase = 0;
+            this.phase = Math.PI;
             this.amplitude = 0;
             this.impulses = 0;
             this.isUnlocked = false;
@@ -1558,6 +1559,7 @@ var init = () => {
                 * this.getC2(this.c2.upgrade.level)
                 * BigNumber.E.pow(this.amplitude);
             if (this.currency > this.maxRho) this.maxRho = this.currency;
+            this.phase = Math.PI; // reset to initial phase: find the rhythm
         }
 
         tick(elapsedTime, _) {
@@ -1655,7 +1657,7 @@ var init = () => {
 
         processPublish(){
             resetUpgrades(this.upgrades);
-            this.phase = 0;
+            this.phase = Math.PI;
             this.amplitude = 0;
             this.impulses = 0;
             this.currency = BigNumber.ZERO;
