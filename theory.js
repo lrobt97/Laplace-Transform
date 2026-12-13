@@ -2029,6 +2029,7 @@ var init = () => {
             }
             else {
                 result += "\\dot{\\Lambda} = \\Pi ^{" + piExponentText + "} q_{s}^{-1}"
+                if (getConvolutionCompletions() > 0) result += "2^{" + getConvolutionCompletions() + "}";
                 if (isChallengeCleared[2] == 1) result += "\\Omega";
                 result += "\\\\ \\ q_s = \\frac{1}{c_{1s}c_{2s}^2 s(s+1)}"
                 if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_t \\omega_s"
