@@ -71,10 +71,10 @@ var phiDex = 0;
 var lastA7MainDex = 0;
 var a7Completions = 0;
 // Pi* unlocks after first Assignment 7 completion: an additional
-// publication multiplier Pi* = (rho_max / 10^5000)^(0.005 + 0.0005x),
+// publication multiplier Pi* = (rho_max / 10^5000)^(0.008 + 0.0005x),
 // where x is the Phi exponent. Banking Phi makes Pi* scaling less harsh.
 var getPiStarDex = () => isChallengeCleared[6]
-    ? (0.005 + 0.0005 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
+    ? (0.008 + 0.0005 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1 - 0.3 * convolutionAlpha;
 
@@ -1723,8 +1723,8 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.005 + 0.0005x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
-                `Each completion increases the exponent $x$ by $0.2 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
+                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.008 + 0.0005x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
+                `Each completion increases the exponent $x$ by $0.18 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
                 `Current exponent $x = ${phiDex.toFixed(2)}$. Revisit after pushing the main game to increase it further.`,
             ];
         }
@@ -2666,7 +2666,7 @@ var challengeCompletionMenu = () => {
                                     let pending = systems[7].pendingCompletions;
                                     for (let i = 0; i < pending; i++) {
                                         let goalDex = 60 + 10 * (a7Completions + i);
-                                        phiDex += 0.2 * (Math.min(goalDex, 90) / 60)
+                                        phiDex += 0.18 * (Math.min(goalDex, 90) / 60)
                                             * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
                                     }
                                     a7Completions += pending;
