@@ -2640,7 +2640,8 @@ var createChallengeMenu = () => {
                 }
                 return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
                     + " - max rho " + BigNumber.from(systems[index].maxRho).toString(2)
-                    + " / " + systems[index].goal.toString(2);
+                    + " / " + systems[index].goal.toString(2)
+                    + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
             },
             onClicked: () => {
                 if (systems[index].isUnlocked) {
