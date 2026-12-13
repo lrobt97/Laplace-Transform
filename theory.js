@@ -291,7 +291,7 @@ var init = () => {
         currency = BigNumber.ZERO;
         laplaceCurrency = BigNumber.ZERO;
 
-        tick = (elapsedTime, multiplier) => { return };
+        tick(elapsedTime, multiplier) { return; }
 
         getInternalState() {
             return JSON.stringify({
