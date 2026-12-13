@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.0";
+var version = "1.6.0-test-sped-up";
 var currency;
 var laplaceActive = false;
 var activeSystemId = 0;
@@ -2097,7 +2097,7 @@ var updateAvailability = () => {
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
 var tick = (elapsedTime, multiplier) => {
-    systems[activeSystemId].tick(elapsedTime, multiplier);
+    systems[activeSystemId].tick(elapsedTime * 1000, multiplier); // TEST BRANCH: 1000x speed
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
     updateAvailability();
