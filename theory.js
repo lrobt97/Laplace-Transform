@@ -1297,13 +1297,13 @@ var init = () => {
         getAlpha() { return convolutionAlpha; }
         getQT() {
             if (this.t <= 0) return BigNumber.ZERO;
-            return BigNumber.from(Math.pow(this.t, this.getAlpha() + 1)
-                / gamma(this.getAlpha() + 2));
+            return BigNumber.from(Math.pow(this.t, this.getAlpha() + 0.8)
+                / gamma(this.getAlpha() + 1.8));
         }
         // q_s = 1/s^(alpha+2) evaluated at s = 2
         getLambda(level) { return Math.pow(3, level); }
         getS(level) { return 2 * Math.pow(0.9, level); }
-        getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 2))); }
+        getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 1.8))); }
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
@@ -1353,11 +1353,11 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} \\lambda q_t" + (getConvolutionCompletions() > 0 ? " (\\Pi/10^{559})^{0.022}" : "") + " \\\\";
-                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 1}}{\\Gamma(\\alpha + 2)}, \\ f(t) = t \\\\";
+                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)}, \\ f(t) = t \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
-                result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 2}}";
+                result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 1.8}}";
             }
             result += "\\end{matrix}"
             return result;
@@ -1373,7 +1373,7 @@ var init = () => {
             }
             else {
                 result += "\\alpha = " + this.getAlpha().toFixed(1)
-                + ", \\ q_t \\propto t^{" + (this.getAlpha() + 1).toFixed(1) + "}";
+                + ", \\ q_t \\propto t^{" + (this.getAlpha() + 0.8).toFixed(1) + "}";
                 result += "\\\\ \\max \\rho = " + this.maxRho.toString()
                 + " / " + this.goal.toString();
             }
