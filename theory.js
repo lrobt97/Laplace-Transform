@@ -1120,7 +1120,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\Pi^{0.008} \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
                 result += "q_t = u_t(t-\\lambda)c_3 \\\\";
             }
             else {
