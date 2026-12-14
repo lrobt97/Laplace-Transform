@@ -2501,7 +2501,7 @@ var laplaceTransformNotes = "My professor has given us a project: to reach infin
 
 var assignmentNotes = {
     1: "The work on my project is going well so far, however I should research other applications to enhance my progress.\n\nI will start with the basics. Trigonometry should help me understand the applications of Laplace Transforms to waveforms.",
-    2: "Notes to be written.",
+    2: "I was experimenting with Laplace Transforms and I got stuck on this formula. It seems that no matter how long I wait, I can't make any progress.\n\nMaybe I'll have better luck in the s domain?",
     3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
     4: "Notes to be written.",
     5: "Notes to be written.",
