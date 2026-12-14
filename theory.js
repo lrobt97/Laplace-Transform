@@ -2500,7 +2500,7 @@ var createStatsMenu = () => {
 var laplaceTransformNotes = "My professor has given us a project: to reach infinity like he did for his most famous paper.\n\nI have come across something in my research. A technique to convert a complicated problem in the time domain to the s domain: the Laplace Transform. My idea is to approach the problem from the s domain and use it to help my progress in the t domain.";
 
 var assignmentNotes = {
-    1: "Notes to be written.",
+    1: "The work on my project is going well so far, however I should research other applications to enhance my progress.\n\nI will start with the basics. Trigonometry should help me understand the applications of Laplace Transforms to waveforms.",
     2: "Notes to be written.",
     3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
     4: "Notes to be written.",
