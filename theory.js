@@ -2466,6 +2466,27 @@ var tauInfoButton = ui.createButton({
 });
 
 
+var statsMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Statistics",
+    content: uiMenuStack([
+        uiHeading("Statistics"),
+        uiDivider(),
+        uiCard([
+            ui.createLatexLabel({ text: () => {
+                let lines = [];
+                for (let i = 1; i <= 7; i++) {
+                    if (isChallengeCleared[i - 1] == 1) {
+                        let best = Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber());
+                        lines.push(systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(best).toString(2) + "$");
+                    }
+                }
+                return lines.length ? lines.join("\n") : "No assignments completed yet.";
+            } }),
+        ])
+    ])
+});
+
 var bookMenu = ui.createPopup({
     isPeekable: true,
     title: "Reference",
@@ -2475,6 +2496,7 @@ var bookMenu = ui.createPopup({
         uiPrimaryButton("Resonance", () => resonanceMenu.show()),
         uiPrimaryButton("τ / Π info", () => tauInfoMenu.show()),
         uiPrimaryButton("Automation settings", () => laplaceAutomationMenu.show()),
+        uiPrimaryButton("Statistics", () => statsMenu.show()),
     ])
 });
 
@@ -2687,9 +2709,7 @@ var createChallengeMenu = () => {
                     if (!systems[index].isUnlocked) {
                         return name + " - Locked";
                     }
-                    return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "") + "  $\\rho_{\\max} = "
-                        + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[index] || 0, systems[index].maxRho.log10().toNumber(), isChallengeCleared[index - 1] == 1 ? systems[index].goal.log10().toNumber() : 0)).toString(2)
-                        + " / " + systems[index].goal.toString(2) + "$"
+                    return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
                         + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
                 }
             }),
