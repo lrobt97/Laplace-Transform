@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.39-test-sped-up";
+var version = "1.6.40-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -232,6 +232,7 @@ var init = () => {
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
         resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
+        resonanceGammaUpgrade.maxLevel = 5; // costs e3500..e5500; next would be e6000, after Convolution 10 makes decay moot
         mainFireUpgrade = theory.createSingularUpgrade(8, currency, new FreeCost());
         mainFireUpgrade.description = Utils.getMath("\\text{Fire Impulse}");
         mainFireUpgrade.info = Utils.getMath("\\text{Fire Impulse}");
@@ -946,11 +947,11 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].currency >= BigNumber.TEN.pow(1000);
+            return systems[0].currency >= BigNumber.TEN.pow(1385);
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e1000`;
+            return `\\rho > 1e1385`;
         }
 
         rewardsList() {
@@ -1158,11 +1159,11 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].currency >= BigNumber.TEN.pow(2100);
+            return systems[0].currency >= BigNumber.TEN.pow(2300);
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e2100`;
+            return `\\rho > 1e2300`;
         }
 
         rewardsList() {
@@ -1339,7 +1340,7 @@ var init = () => {
         }
 
         unlockRhoDex() {
-            return 3000 + Math.round(2800 * Math.min(getConvolutionCompletions(), 9) / 9);
+            return 3400 + Math.round(2400 * Math.min(getConvolutionCompletions(), 9) / 9);
         }
 
         getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
@@ -1916,7 +1917,7 @@ var init = () => {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_1=" + this.getC1(this.c1.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_1=" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
-                costModel: new ExponentialCost(10, Math.log2(1.8)),
+                costModel: new ExponentialCost(1e4, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
 
