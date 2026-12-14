@@ -2497,7 +2497,7 @@ var createStatsMenu = () => {
     });
 };
 
-var laplaceTransformNotes = "Notes to be written.";
+var laplaceTransformNotes = "My professor has given us a project: to reach infinity like he did for his most famous paper.\n\nI have come across something in my research. A technique to convert a complicated problem in the time domain to the s domain: the Laplace Transform. My idea is to approach the problem from the s domain and use it to help my progress in the t domain.";
 
 var assignmentNotes = {
     1: "Notes to be written.",
