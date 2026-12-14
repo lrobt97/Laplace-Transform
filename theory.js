@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.38-test-sped-up";
+var version = "1.6.39-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -102,7 +102,7 @@ var resonanceCapUpgrade;
 var mainFireUpgrade;
 var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
-var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
+var getResonanceOmega = () => 1;
 var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
 // Impulse swing scales with the cap, so R caps in a similar number of
@@ -2206,7 +2206,6 @@ var updateAvailability = () => {
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (mainFireUpgrade) mainFireUpgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[5] == 1;
     if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
-    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1;
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
