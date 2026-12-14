@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.11-test-sped-up";
+var version = "1.6.12-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2505,7 +2505,7 @@ var assignmentNotes = {
     3: "Notes to be written.",
     4: "Notes to be written.",
     5: "Notes to be written.",
-    6: "Notes to be written.",
+    6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when $t = 0$ where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
     7: "Notes to be written.",
 };
 
