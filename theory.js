@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.15-test-sped-up";
+var version = "1.6.16-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2210,6 +2210,8 @@ var updateAvailability = () => {
  */
 var tick = (elapsedTime, multiplier) => {
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production 1000x, resonance/automation real time
+    resonanceBar.progress = (Math.cos(resonancePhase) + 1) / 2;
+    resonanceBar.progressColor = Math.cos(resonancePhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
     if (activeSystemId > 0) bestMaxRhoDex[activeSystemId] = Math.max(bestMaxRhoDex[activeSystemId] || 0, systems[activeSystemId].maxRho.log10().toNumber());
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
@@ -2454,8 +2456,8 @@ var resonanceButton = ui.createButton({
 });
 
 var resonanceBar = ui.createProgressBar({
-    progressColor: () => Math.cos(resonancePhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent(),
-    progress: () => (Math.cos(resonancePhase) + 1) / 2,
+    progressColor: uiAccent(),
+    progress: 0,
     heightRequest: 6,
     margin: new Thickness(10, 2, 10, 2),
     isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
