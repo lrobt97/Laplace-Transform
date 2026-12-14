@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.36-test-sped-up";
+var version = "1.6.37-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2439,9 +2439,9 @@ var resonanceMenu = ui.createPopup({
         uiHeading("Resonance"),
         uiCard([
             uiNoteLabel("Fire impulses in phase (θ near 0, cos θ near 1) to build amplitude R. In the t-domain, ρ̇ is multiplied by eᴿ."),
-            uiNoteLabel("In the s-domain, Λ̇ is multiplied by e^(R/2), so build R in the t-domain, then transform to cash it in as Λ before it decays."),
+            uiNoteLabel("In the s-domain, Λ̇ is multiplied by eᴿᐟ², so build R in the t-domain, then transform to cash it in as Λ before it decays."),
             uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
-            uiNoteLabel("Decay: R(t) = R_floor + (R₀ − R_floor)e⁻ᵞᵗ, where each Convolution completion raises R_floor by 10% of Rₘₐₓ. The excess above the floor halves every ln2/γ seconds, so between rhythm presses it keeps a factor e^(-γπ/ω). Each damping level multiplies γ by 0.95."),
+            uiNoteLabel("Decay: R(t) = Rₘᵢₙ + (R₀ − Rₘᵢₙ)e⁻ᵞᵗ, where each Convolution completion raises Rₘᵢₙ by 10% of Rₘₐₓ. The excess above the floor halves every ln2/γ seconds, so between rhythm presses it keeps a factor e⁻ᵞᵖⁱᐟᵚ. Each damping level multiplies γ by 0.95."),
         ])
     ])
 });
