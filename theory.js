@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.13-test-sped-up";
+var version = "1.6.14-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -66,6 +66,12 @@ var uiMenuButton = (labelText, onTap) => ui.createFrame({
         text: labelText,
     }),
     onTouched: (e) => { if (e.type.isReleased()) onTap(); },
+});
+
+var uiNoteLabel = (noteText) => ui.createLabel({
+    text: noteText, fontSize: 15, lineHeight: 1.4,
+    fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
+    textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
 });
 
 var uiMenuStack = (children) => ui.createStackLayout({
@@ -2505,7 +2511,7 @@ var assignmentNotes = {
     3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
     4: "I discovered unit step functions recently, this has the value of 1 after a certain time otherwise it has the value of 0. I can use this to toggle on or off certain functions, or in real life signals.\n\nThis seems like a useful tool to avoid unhelpful functions, in earlier work, rather than relying on impossible values of time.",
     5: "Differential equations were promising, but I've found an even better approach. I can take the convolution of two functions - a kind of average of the two - which has a nice result in the s domain as a simple product of the two.\n\nThis seems promising because I can now change the parameters of functions and model the effects in the s domain.",
-    6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when $t = 0$ where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
+    6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when t = 0 where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
     7: "I finally understand what my professor truly wants me to do in this project. He does not want us just to emulate him, he wants us to produce a novel technique.\n\nSo far I have only been looking at conventional calculus techniques. Limits, integrals, derivatives, etc. The multiplicative derivative seems like a promising alternative.\n\nRather than analysing the limits of a difference in values what if I analysed the limits of a ratio of values? I would able to model how fast my simulation multiplies per tick rather than its growth rate! I only care about orders of magnitude anyway, this seems like a much more sensible approach.",
 };
 
@@ -2520,7 +2526,7 @@ var createNotesMenu = () => ui.createPopup({
             title: "Laplace Transforms",
             content: uiMenuStack([
                 uiHeading("Laplace Transforms"),
-                uiCard([ui.createLatexLabel({ text: laplaceTransformNotes })])
+                uiCard([uiNoteLabel(laplaceTransformNotes)])
             ])
         }).show()),
         ...[1,2,3,4,5,6,7].map(i => ui.createFrame({
@@ -2540,7 +2546,7 @@ var createNotesMenu = () => ui.createPopup({
                     title: systems[i].name,
                     content: uiMenuStack([
                         uiHeading(systems[i].name),
-                        uiCard([ui.createLatexLabel({ text: assignmentNotes[i] })])
+                        uiCard([uiNoteLabel(assignmentNotes[i])])
                     ])
                 }).show();
             },
