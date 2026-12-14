@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.14-test-sped-up";
+var version = "1.6.15-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2453,6 +2453,15 @@ var resonanceButton = ui.createButton({
     row: 0,
 });
 
+var resonanceBar = ui.createProgressBar({
+    progressColor: () => Math.cos(resonancePhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent(),
+    progress: () => (Math.cos(resonancePhase) + 1) / 2,
+    heightRequest: 6,
+    margin: new Thickness(10, 2, 10, 2),
+    isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
+    row: 2,
+});
+
 var tauInfoMenu = ui.createPopup({
     isPeekable: true,
     title: "Tau and Publication Multiplier",
@@ -3023,6 +3032,7 @@ var getCurrencyBarDelegate = () => {
                 ],
                 isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
+            resonanceBar,
             ui.createFrame({
                 row: 3,
                 heightRequest: 2,
