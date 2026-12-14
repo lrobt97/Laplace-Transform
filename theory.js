@@ -2507,11 +2507,11 @@ var notesMenu = ui.createPopup({
             cornerRadius: 10, hasShadow: false, heightRequest: 48,
             borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
             padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
-            opacity: () => systems[i].isUnlocked ? 1 : 0.45,
+            opacity: () => systems[i] && systems[i].isUnlocked ? 1 : 0.45,
             content: ui.createLatexLabel({
                 horizontalTextAlignment: TextAlignment.CENTER,
                 verticalTextAlignment: TextAlignment.CENTER,
-                text: () => ((i > 1 && !systems[i - 1].isUnlocked) ? "???" : systems[i].name) + (systems[i].isUnlocked ? "" : " - Locked"),
+                text: () => !systems[i] ? "???" : ((i > 1 && !systems[i - 1].isUnlocked) ? "???" : systems[i].name) + (systems[i].isUnlocked ? "" : " - Locked"),
             }),
             onTouched: (e) => {
                 if (!e.type.isReleased() || !systems[i].isUnlocked) return;
