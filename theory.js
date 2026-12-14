@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.31-test-sped-up";
+var version = "1.6.32-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2467,21 +2467,17 @@ var resonanceBar = ui.createProgressBar({
 
 var tauInfoMenu = ui.createPopup({
     isPeekable: true,
-    title: "Tau and Publication Multiplier",
+    title: "Tau",
     content: ui.createScrollView({
         heightRequest: 420,
         content: uiMenuStack([
-            uiHeading("τ and Publication Multiplier"),
+            uiHeading("τ"),
             uiCard([
-                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ fontSize: 12, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiNoteLabel("So the first 10^2000 of rho is worth 10^100 of tau, the next 10^6000 is worth another 10^400, and the final 10^2000 another 10^100."),
-            ]),
-            uiCard([
-                ui.createLatexLabel({ text: () => Utils.getMath(isChallengeCleared[6] ? "\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}" : "\\Pi = \\frac{\\tau^3}{2}") }),
-                ui.createLatexLabel({ text: () => isChallengeCleared[6] ? "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$. Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh." : "" }),
+                uiNoteLabel("So the first 10²⁰⁰⁰ of rho is worth 10¹⁰⁰ of tau, the next 10⁶⁰⁰⁰ is worth another 10⁴⁰⁰, and the final 10²⁰⁰⁰ another 10¹⁰⁰."),
             ]),
         ])
     })
@@ -2541,7 +2537,7 @@ var createNotesMenu = () => ui.createPopup({
             ])
         }).show()),
         uiMenuButton("Resonance", () => resonanceMenu.show()),
-        uiMenuButton("$\\tau$ / $\\Pi$ info", () => tauInfoMenu.show()),
+        uiMenuButton("$\\tau$ explanation", () => tauInfoMenu.show()),
         ...[1,2,3,4,5,6,7].map(i => ui.createFrame({
             cornerRadius: 10, hasShadow: false, heightRequest: 48,
             borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
