@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.5-test-sped-up";
+var version = "1.6.6-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2478,17 +2478,21 @@ var tauInfoButton = ui.createButton({
 });
 
 
-var createStatsMenu = () => ui.createPopup({
-    isPeekable: true,
-    title: "Statistics",
-    content: uiMenuStack([
-        uiHeading("Statistics"),
-        uiDivider(),
-        uiCard([1,2,3,4,5,6,7].filter(i => isChallengeCleared[i - 1] == 1).map(i =>
-            ui.createLatexLabel({ text: systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber())).toString(2) + "$" })
-        ).concat(isChallengeCleared.some(x => x == 1) ? [] : [ui.createLatexLabel({ text: "No assignments completed yet." })]))
-    ])
-});
+var createStatsMenu = () => {
+    let labels = [];
+    for (let i = 1; i <= 7; i++) {
+        if (isChallengeCleared[i - 1] == 1) {
+            let best = Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber());
+            labels.push(ui.createLatexLabel({ text: systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(best).toString(2) + "$" }));
+        }
+    }
+    if (labels.length == 0) labels.push(ui.createLatexLabel({ text: "No assignments completed yet." }));
+    return ui.createPopup({
+        isPeekable: true,
+        title: "Statistics",
+        content: uiMenuStack([uiHeading("Statistics"), uiDivider(), uiCard(labels)])
+    });
+};
 
 var assignmentNotes = {
     1: "Notes to be written.",
