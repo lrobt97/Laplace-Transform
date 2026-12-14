@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.3-test-sped-up";
+var version = "1.6.4-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2466,7 +2466,7 @@ var tauInfoButton = ui.createButton({
 });
 
 
-var statsMenu = ui.createPopup({
+var createStatsMenu = () => ui.createPopup({
     isPeekable: true,
     title: "Statistics",
     content: uiMenuStack([
@@ -2476,7 +2476,7 @@ var statsMenu = ui.createPopup({
             ui.createLatexLabel({ text: () => {
                 let lines = [];
                 for (let i = 1; i <= 7; i++) {
-                    if (isChallengeCleared[i - 1] == 1) {
+                    if (systems[i] && isChallengeCleared[i - 1] == 1) {
                         let best = Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber());
                         lines.push(systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(best).toString(2) + "$");
                     }
@@ -2497,7 +2497,7 @@ var assignmentNotes = {
     7: "Notes to be written.",
 };
 
-var notesMenu = ui.createPopup({
+var createNotesMenu = () => ui.createPopup({
     isPeekable: true,
     title: "Notes",
     content: uiMenuStack([
@@ -2528,7 +2528,7 @@ var notesMenu = ui.createPopup({
     ])
 });
 
-var bookMenu = ui.createPopup({
+var createBookMenu = () => ui.createPopup({
     isPeekable: true,
     title: "Notebook",
     content: uiMenuStack([
@@ -2549,11 +2549,11 @@ var bookMenu = ui.createPopup({
                 createChallengeMenu().show();
             },
         }),
-        uiPrimaryButton("Notes", () => notesMenu.show()),
+        uiPrimaryButton("Notes", () => createNotesMenu().show()),
         uiPrimaryButton("Resonance", () => resonanceMenu.show()),
         uiPrimaryButton("τ / Π info", () => tauInfoMenu.show()),
         uiPrimaryButton("Automation settings", () => laplaceAutomationMenu.show()),
-        uiPrimaryButton("Statistics", () => statsMenu.show()),
+        uiPrimaryButton("Statistics", () => createStatsMenu().show()),
     ])
 });
 
@@ -2930,7 +2930,7 @@ var getEquationOverlay = () => {
                         systems[6].menu.show();
                     }
                     else if (activeSystemId == 0){
-                        bookMenu.show();
+                        createBookMenu().show();
                     }
                     else {
                         laplaceAutomationMenu.show();
