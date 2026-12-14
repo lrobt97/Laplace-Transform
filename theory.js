@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.16-test-sped-up";
+var version = "1.6.17-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -99,6 +99,7 @@ var bestMaxRhoDex = [0,0,0,0,0,0,0,0]; // best max rho per assignment, for menu 
 var resonancePhase = Math.PI; // initial phase: cos = -1, swings to peak
 var resonanceAmplitude = 0;
 var resonanceCapUpgrade;
+var mainFireUpgrade;
 var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
 var getResonanceOmega = () => Math.pow(1.05, resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0);
@@ -228,6 +229,11 @@ var init = () => {
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
         resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
+        mainFireUpgrade = theory.createSingularUpgrade(8, currency, new FreeCost());
+        mainFireUpgrade.description = Utils.getMath("\\text{Fire Impulse}");
+        mainFireUpgrade.info = Utils.getMath("\\text{Fire Impulse}");
+        mainFireUpgrade.bought = (_) => { fireResonanceImpulse(); mainFireUpgrade.level = 0; };
+        mainFireUpgrade.isAvailable = false;
     }
 
     theory.setMilestoneCost(new CustomCost(total => BigNumber.from(getCustomCost(total))));
@@ -2198,6 +2204,7 @@ var updateAvailability = () => {
     systems[4].resetT.isAvailable = activeSystemId == 4;
     systems[6].fireUpgrade.isAvailable = activeSystemId == 6 && !laplaceActive;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
+    if (mainFireUpgrade) mainFireUpgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[5] == 1;
     if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
     if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1 && convolutionAlpha <= -1;
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
@@ -2210,8 +2217,9 @@ var updateAvailability = () => {
  */
 var tick = (elapsedTime, multiplier) => {
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production 1000x, resonance/automation real time
-    resonanceBar.progress = (Math.cos(resonancePhase) + 1) / 2;
-    resonanceBar.progressColor = Math.cos(resonancePhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
+    let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
+    resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
+    resonanceBar.progressColor = Math.cos(barPhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
     if (activeSystemId > 0) bestMaxRhoDex[activeSystemId] = Math.max(bestMaxRhoDex[activeSystemId] || 0, systems[activeSystemId].maxRho.log10().toNumber());
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
@@ -2460,7 +2468,7 @@ var resonanceBar = ui.createProgressBar({
     progress: 0,
     heightRequest: 6,
     margin: new Thickness(10, 2, 10, 2),
-    isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
+    isVisible: () => (activeSystemId == 0 && isChallengeCleared[5] == 1) || activeSystemId == 6,
     row: 2,
 });
 
@@ -3030,7 +3038,6 @@ var getCurrencyBarDelegate = () => {
                 children: [
                     laplaceButton,
                     handInButton,
-                    resonanceButton,
                 ],
                 isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
             }),
