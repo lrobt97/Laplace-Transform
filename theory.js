@@ -2502,7 +2502,7 @@ var laplaceTransformNotes = "My professor has given us a project: to reach infin
 var assignmentNotes = {
     1: "Notes to be written.",
     2: "Notes to be written.",
-    3: "Notes to be written.",
+    3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
     4: "Notes to be written.",
     5: "Notes to be written.",
     6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when $t = 0$ where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
