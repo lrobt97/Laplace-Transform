@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.26-test-sped-up";
+var version = "1.6.27-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2589,6 +2589,26 @@ var createNotesMenu = () => ui.createPopup({
     ])
 });
 
+var createBibliographyMenu = () => {
+    let entries = ["Paul's Online Notes - Laplace Transforms (tutorial.math.lamar.edu). Clearest explanation I found, with tables. Start here.",
+        "Khan Academy - Laplace transform (khanacademy.org). Good for the basics and worked examples.",
+        "Wolfram MathWorld - Laplace Transform, Dirac Delta Function, Convolution (mathworld.wolfram.com). For checking definitions and transform pairs."];
+    if (isChallengeCleared[2]) entries.push("MIT OpenCourseWare 18.03 - Differential Equations (ocw.mit.edu). The Laplace lectures cover convolution and Dirac delta properly.");
+    if (getConvolutionCompletions() > 0) entries.push("3Blue1Brown - 'But what is a convolution?' (YouTube). The boxcar sketch in my Convolution notes is after a ResearchGate figure, but this video is what made it click.");
+    if (isChallengeCleared[6]) entries.push("'A Multiplicative Calculus Approach to Solve Applied Nonlinear Models', Mathematics 2023 (mdpi.com/2297-8747/28/2/28). Open access, and the introduction explains where multiplicative calculus comes from. Barely anyone teaches this, which is exactly why the professor is interested.");
+    return ui.createPopup({
+        title: "Bibliography",
+        content: ui.createScrollView({
+            heightRequest: 420,
+            content: uiMenuStack([
+                uiHeading("Bibliography"),
+                uiDivider(),
+                uiCard([uiNoteLabel("things that actually helped me understand this stuff:\n\n" + entries.join("\n\n"))]),
+            ]),
+        }),
+    });
+};
+
 var createBookMenu = () => ui.createPopup({
     isPeekable: true,
     title: "Notebook",
@@ -2615,6 +2635,7 @@ var createBookMenu = () => ui.createPopup({
         uiMenuButton("$\\tau$ / $\\Pi$ info", () => tauInfoMenu.show()),
         uiMenuButton("Automation settings", () => laplaceAutomationMenu.show()),
         uiMenuButton("Statistics", () => createStatsMenu().show()),
+        uiMenuButton("Bibliography", () => createBibliographyMenu().show()),
     ])
 });
 
