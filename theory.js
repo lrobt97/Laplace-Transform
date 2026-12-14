@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.8-test-sped-up";
+var version = "1.6.9-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1495,7 +1495,8 @@ var init = () => {
                         }),
                         this.fireButton,
                         ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
-                        ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
+                        ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later." }),
+            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
                         ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
                         ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
                     ])
@@ -2428,7 +2429,8 @@ var resonanceMenu = ui.createPopup({
             }),
             ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^R$." }),
             ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays." }),
-            ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$." }),
+            ui.createLatexLabel({ text: "$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later." }),
+            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
             uiPrimaryButton("Fire Impulse", () => fireResonanceImpulse())
         ])
     ])
