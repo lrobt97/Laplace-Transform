@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.6-test-sped-up";
+var version = "1.6.7-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -56,16 +56,16 @@ var uiPrimaryButton = (text, onClicked) => ui.createButton({
     textColor: Color.TEXT, fontSize: 15, heightRequest: 48,
     margin: new Thickness(0, 4, 0, 4)
 });
-var uiMenuButton = (text, onClicked) => ui.createFrame({
+var uiMenuButton = (labelText, onTap) => ui.createFrame({
     cornerRadius: 10, hasShadow: false, heightRequest: 48,
     borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
     padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
     content: ui.createLatexLabel({
         horizontalTextAlignment: TextAlignment.CENTER,
         verticalTextAlignment: TextAlignment.CENTER,
-        text: text,
+        text: labelText,
     }),
-    onTouched: (e) => { if (e.type.isReleased()) onClicked(); },
+    onTouched: (e) => { if (e.type.isReleased()) onTap(); },
 });
 
 var uiMenuStack = (children) => ui.createStackLayout({
