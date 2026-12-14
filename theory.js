@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.7-test-sped-up";
+var version = "1.6.8-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2440,8 +2440,8 @@ var resonanceButton = ui.createButton({
     margin: new Thickness(5, 0, 5, 0),
     onClicked: () => fireResonanceImpulse(),
     isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
-    column: 0,
-    row: 1,
+    column: 1,
+    row: 0,
 });
 
 var tauInfoMenu = ui.createPopup({
