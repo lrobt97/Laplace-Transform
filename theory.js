@@ -2487,12 +2487,69 @@ var statsMenu = ui.createPopup({
     ])
 });
 
+var assignmentNotes = {
+    1: "Notes to be written.",
+    2: "Notes to be written.",
+    3: "Notes to be written.",
+    4: "Notes to be written.",
+    5: "Notes to be written.",
+    6: "Notes to be written.",
+    7: "Notes to be written.",
+};
+
+var notesMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Notes",
+    content: uiMenuStack([
+        uiHeading("Notes"),
+        uiDivider(),
+        ...[1,2,3,4,5,6,7].map(i => ui.createFrame({
+            cornerRadius: 10, hasShadow: false, heightRequest: 48,
+            borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
+            padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
+            opacity: () => systems[i].isUnlocked ? 1 : 0.45,
+            content: ui.createLatexLabel({
+                horizontalTextAlignment: TextAlignment.CENTER,
+                verticalTextAlignment: TextAlignment.CENTER,
+                text: () => ((i > 1 && !systems[i - 1].isUnlocked) ? "???" : systems[i].name) + (systems[i].isUnlocked ? "" : " - Locked"),
+            }),
+            onTouched: (e) => {
+                if (!e.type.isReleased() || !systems[i].isUnlocked) return;
+                ui.createPopup({
+                    isPeekable: true,
+                    title: systems[i].name,
+                    content: uiMenuStack([
+                        uiHeading(systems[i].name),
+                        uiCard([ui.createLatexLabel({ text: assignmentNotes[i] })])
+                    ])
+                }).show();
+            },
+        }))
+    ])
+});
+
 var bookMenu = ui.createPopup({
     isPeekable: true,
-    title: "Reference",
+    title: "Notebook",
     content: uiMenuStack([
-        uiHeading("Reference"),
+        uiHeading("Contents"),
         uiDivider(),
+        ui.createFrame({
+            cornerRadius: 10, hasShadow: false, heightRequest: 48,
+            borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+            padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
+            opacity: () => challengeUnlock.level > 0 ? 1 : 0.45,
+            content: ui.createLatexLabel({
+                horizontalTextAlignment: TextAlignment.CENTER,
+                verticalTextAlignment: TextAlignment.CENTER,
+                text: () => challengeUnlock.level > 0 ? "Assignments" : "Assignments - Locked",
+            }),
+            onTouched: (e) => {
+                if (!e.type.isReleased() || challengeUnlock.level == 0) return;
+                createChallengeMenu().show();
+            },
+        }),
+        uiPrimaryButton("Notes", () => notesMenu.show()),
         uiPrimaryButton("Resonance", () => resonanceMenu.show()),
         uiPrimaryButton("τ / Π info", () => tauInfoMenu.show()),
         uiPrimaryButton("Automation settings", () => laplaceAutomationMenu.show()),
@@ -2935,7 +2992,6 @@ var getCurrencyBarDelegate = () => {
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
                 children: [
                     laplaceButton,
-                    challengeMenuButton,
                     handInButton,
                     resonanceButton,
                 ],
