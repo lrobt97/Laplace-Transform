@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.34-test-sped-up";
+var version = "1.6.35-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1407,11 +1407,11 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} c_{3} \\lambda q_t" + (getConvolutionCompletions() > 0 ? " (\\Pi/10^{559})^{0.022}" : "") + " \\\\";
-                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)}, \\ f(t) = t \\\\";
+                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)} \\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
-                result += "\\\\ q_s = \\frac{1}{s^{\\alpha + 1.8}}";
+                result += "\\\\ q_s = f(s) g_{\\alpha}(s)";
             }
             result += "\\end{matrix}"
             return result;
@@ -1423,7 +1423,7 @@ var init = () => {
             let result = "\\begin{matrix}"
             if (laplaceActive) {
                 result += "s = " + this.getS(this.sUpgrade.upgrade.level).toPrecision(3) + ", \\ \\alpha = " + this.getAlpha().toFixed(1);
-                result += "\\\\ \\mathcal{L}\\{g_{\\alpha}\\} = \\frac{1}{s^{\\alpha}}";
+                result += "\\\\ f(s) = \\frac{1}{s^{1.8}}, \\ g_{\\alpha}(s) = \\frac{1}{s^{\\alpha}}";
             }
             else {
                 result += "\\alpha = " + this.getAlpha().toFixed(1)
@@ -1657,7 +1657,7 @@ var init = () => {
                 result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
                 result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
             }
             result += "\\end{matrix}"
@@ -1847,7 +1847,7 @@ var init = () => {
                 result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
                 result += "q_s = \\frac{1}{s}, \\ s = 2, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
