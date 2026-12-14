@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.30-test-sped-up";
+var version = "1.6.31-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2438,17 +2438,10 @@ var resonanceMenu = ui.createPopup({
     content: uiMenuStack([
         uiHeading("Resonance"),
         uiCard([
-            ui.createLatexLabel({
-                text: () => Utils.getMath("\\theta = " + resonancePhase.toFixed(2)
-                    + ", \\ R = " + resonanceAmplitude.toFixed(1)
-                    + " / " + getResonanceCap()
-                    + ", \\ \\cos\\theta = " + Math.cos(resonancePhase).toFixed(2))
-            }),
             uiNoteLabel("Fire impulses in phase (theta near 0, cos theta near 1) to build amplitude R. In the t-domain, rho dot is multiplied by e^R."),
             uiNoteLabel("In the s-domain, Lambda dot is multiplied by e^(R/2), so build R in the t-domain, then transform to cash it in as Lambda before it decays."),
             uiNoteLabel("R decays at rate gamma and is capped at Rmax. Firing out of phase (cos theta < 0) reduces R, and firing resets theta to pi, so the next peak is pi/omega seconds later."),
-            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
-            uiPrimaryButton("Fire Impulse", () => fireResonanceImpulse())
+            uiNoteLabel("Decay: R(t) = R0 e^(-gamma t). R halves every ln2/gamma seconds, so between rhythm presses it keeps a factor e^(-gamma pi/omega). Each damping level multiplies gamma by 0.95."),
         ])
     ])
 });
@@ -2476,21 +2469,20 @@ var tauInfoMenu = ui.createPopup({
     isPeekable: true,
     title: "Tau and Publication Multiplier",
     content: ui.createScrollView({
-        heightRequest: 360,
+        heightRequest: 420,
         content: uiMenuStack([
             uiHeading("τ and Publication Multiplier"),
             uiCard([
                 ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
-                ui.createLatexLabel({ text: "So the first $10^{2000}$ of $\\rho$ is worth $10^{100}$ of $\\tau$, the next $10^{6000}$ is worth another $10^{400}$, and the final $10^{2000}$ another $10^{100}$." }),
+            ]),
+            uiCard([
+                uiNoteLabel("So the first 10^2000 of rho is worth 10^100 of tau, the next 10^6000 is worth another 10^400, and the final 10^2000 another 10^100."),
+            ]),
+            uiCard([
                 ui.createLatexLabel({ text: () => Utils.getMath(isChallengeCleared[6] ? "\\Pi = \\min\\left(\\frac{\\tau^3}{2}, 10^{950}\\right) \\text{, exponent } 2.21 \\text{ past } \\tau = 10^{100}" : "\\Pi = \\frac{\\tau^3}{2}") }),
-                ui.createLatexLabel({ text: () => isChallengeCleared[6] ? "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$." : "" }),
-                ui.createLatexLabel({ text: () => isChallengeCleared[6]
-                    ? "Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh."
-                    : "A later assignment softens this cap." }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\log_{10} \\rho_{\\max} = " + getMainRhoDex().toFixed(1) + ", \\ \\log_{10} \\tau = " + theory.tau.max(BigNumber.ONE).log10().toNumber().toFixed(1)) }),
-                ui.createLatexLabel({ text: () => Utils.getMath("\\Pi = " + theory.publicationMultiplier.toString() + (isChallengeCleared[6] ? ", \\ \\Pi^* = 10^{" + getPiStarDex().toFixed(1) + "}, \\ x = " + phiDex.toFixed(2) : "")) }),
-            ])
+                ui.createLatexLabel({ text: () => isChallengeCleared[6] ? "The publication multiplier $\\Pi$ is hard-capped at $10^{950}$, reached at about $\\rho = 10^{6412}$. Assignment 7 unlocks $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional multiplier that softens the cap. Banking $\\Phi = 10^{x}$ makes its scaling less harsh." : "" }),
+            ]),
         ])
     })
 });
