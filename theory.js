@@ -2538,14 +2538,14 @@ var bookMenu = ui.createPopup({
             cornerRadius: 10, hasShadow: false, heightRequest: 48,
             borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
             padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
-            opacity: () => challengeUnlock.level > 0 ? 1 : 0.45,
+            opacity: () => challengeUnlock && challengeUnlock.level > 0 ? 1 : 0.45,
             content: ui.createLatexLabel({
                 horizontalTextAlignment: TextAlignment.CENTER,
                 verticalTextAlignment: TextAlignment.CENTER,
-                text: () => challengeUnlock.level > 0 ? "Assignments" : "Assignments - Locked",
+                text: () => challengeUnlock && challengeUnlock.level > 0 ? "Assignments" : "Assignments - Locked",
             }),
             onTouched: (e) => {
-                if (!e.type.isReleased() || challengeUnlock.level == 0) return;
+                if (!e.type.isReleased() || !challengeUnlock || challengeUnlock.level == 0) return;
                 createChallengeMenu().show();
             },
         }),
