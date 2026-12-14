@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.9-test-sped-up";
+var version = "1.6.10-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2496,6 +2496,8 @@ var createStatsMenu = () => {
     });
 };
 
+var laplaceTransformNotes = "Notes to be written.";
+
 var assignmentNotes = {
     1: "Notes to be written.",
     2: "Notes to be written.",
@@ -2512,6 +2514,14 @@ var createNotesMenu = () => ui.createPopup({
     content: uiMenuStack([
         uiHeading("Notes"),
         uiDivider(),
+        uiMenuButton("Laplace Transforms", () => ui.createPopup({
+            isPeekable: true,
+            title: "Laplace Transforms",
+            content: uiMenuStack([
+                uiHeading("Laplace Transforms"),
+                uiCard([ui.createLatexLabel({ text: laplaceTransformNotes })])
+            ])
+        }).show()),
         ...[1,2,3,4,5,6,7].map(i => ui.createFrame({
             cornerRadius: 10, hasShadow: false, heightRequest: 48,
             borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
