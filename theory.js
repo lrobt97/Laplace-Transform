@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.18-test-sped-up";
+var version = "1.6.19-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2566,7 +2566,7 @@ var createNotesMenu = () => ui.createPopup({
                     content: uiMenuStack([
                         uiHeading(systems[i].name),
                         uiCard(i == 1 ? [uiNoteLabel(assignmentNotes[i]), ui.createImage({
-                            source: ImageSource.fromUri("https://raw.githubusercontent.com/lrobt97/Laplace-Transform/test-sped-up/images/sketch_trig.svg"),
+                            source: ImageSource.fromUri("https://raw.githubusercontent.com/lrobt97/Laplace-Transform/ee7c5a8c862c795bc58a7135d068b4358f05a1b5/images/sketch_trig.svg"),
                             heightRequest: 90, horizontalOptions: LayoutOptions.CENTER,
                         })] : [uiNoteLabel(assignmentNotes[i])])
                     ])
