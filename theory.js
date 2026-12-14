@@ -2503,7 +2503,7 @@ var assignmentNotes = {
     1: "The work on my project is going well so far, however I should research other applications to enhance my progress.\n\nI will start with the basics. Trigonometry should help me understand the applications of Laplace Transforms to waveforms.",
     2: "I was experimenting with Laplace Transforms and I got stuck on this formula. It seems that no matter how long I wait, I can't make any progress.\n\nMaybe I'll have better luck in the s domain?",
     3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
-    4: "Notes to be written.",
+    4: "I discovered unit step functions recently, this has the value of 1 after a certain time otherwise it has the value of 0. I can use this to toggle on or off certain functions, or in real life signals.\n\nThis seems like a useful tool to avoid unhelpful functions, like in my previous assignment, rather than relying on impossible values of time.",
     5: "Notes to be written.",
     6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when $t = 0$ where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
     7: "Notes to be written.",
