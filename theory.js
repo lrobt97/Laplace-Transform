@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.35-test-sped-up";
+var version = "1.6.36-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -108,9 +108,12 @@ var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.
 // Impulse swing scales with the cap, so R caps in a similar number of
 // well-timed presses at any cap level.
 var getResonanceSwing = () => getResonanceCap() / 5;
+// Each Convolution completion keeps 10% of R_cap as a floor, so idle
+// publications retain resonance; at alpha = -1 R sits at cap.
+var getResonanceFloor = () => isChallengeCleared[5] ? getResonanceCap() * Math.min(1, getConvolutionCompletions() / 10) : 0;
 var fireResonanceImpulse = () => {
     if (!isChallengeCleared[5] || activeSystemId != 0) return;
-    resonanceAmplitude = Math.max(0, Math.min(getResonanceCap(),
+    resonanceAmplitude = Math.max(getResonanceFloor(), Math.min(getResonanceCap(),
         resonanceAmplitude + getResonanceSwing() * Math.cos(resonancePhase)));
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
@@ -1393,7 +1396,7 @@ var init = () => {
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier.`);
+                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10% of $R_{\\max}$` : ``) + `.`);
             }
             return rewards;
         }
@@ -1508,7 +1511,7 @@ var init = () => {
                         this.fireButton,
                         ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
                         uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
-            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
+            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). The excess above the floor halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
                         ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
                         ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
                     ])
@@ -2055,7 +2058,7 @@ var init = () => {
                 this.t = this.t * BigNumber.E.pow(-dt);
                 if (isChallengeCleared[5]) {
                     resonancePhase += getResonanceOmega() * realElapsedTime;
-                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * realElapsedTime);
+                    resonanceAmplitude = getResonanceFloor() + (resonanceAmplitude - getResonanceFloor()) * Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) resonancePhase %= 2 * Math.PI;
                 }
                 this.laplaceCurrency += bonus.pow(getPiExponent()) * this.getOmega()
@@ -2068,12 +2071,9 @@ var init = () => {
                 this.q = this.getC3(this.c3.upgrade.level) * (1 - BigNumber.E.pow(-1 * this.t));
                 if (isChallengeCleared[5]) {
                     resonancePhase += getResonanceOmega() * realElapsedTime;
-                    resonanceAmplitude *= Math.exp(-getResonanceGamma() * realElapsedTime);
+                    resonanceAmplitude = getResonanceFloor() + (resonanceAmplitude - getResonanceFloor()) * Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) {
                         resonancePhase %= 2 * Math.PI;
-                        // Automation unlocks once alpha is maxed; this is
-                        // deliberately not mentioned in Assignment 6.
-                        if (convolutionAlpha <= -1) fireResonanceImpulse();
                     }
                 }
                 this.currency += bonus * BigNumber.E.pow(isChallengeCleared[5] ? resonanceAmplitude : 0)
@@ -2206,7 +2206,7 @@ var updateAvailability = () => {
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (mainFireUpgrade) mainFireUpgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[5] == 1;
     if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
-    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1 && convolutionAlpha <= -1;
+    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.isAvailable = isChallengeCleared[5] == 1;
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
@@ -2441,7 +2441,7 @@ var resonanceMenu = ui.createPopup({
             uiNoteLabel("Fire impulses in phase (θ near 0, cos θ near 1) to build amplitude R. In the t-domain, ρ̇ is multiplied by eᴿ."),
             uiNoteLabel("In the s-domain, Λ̇ is multiplied by e^(R/2), so build R in the t-domain, then transform to cash it in as Λ before it decays."),
             uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
-            uiNoteLabel("Decay: R(t) = R₀e⁻ᵞᵗ. R halves every ln2/γ seconds, so between rhythm presses it keeps a factor e^(-γπ/ω). Each damping level multiplies γ by 0.95."),
+            uiNoteLabel("Decay: R(t) = R_floor + (R₀ − R_floor)e⁻ᵞᵗ, where each Convolution completion raises R_floor by 10% of Rₘₐₓ. The excess above the floor halves every ln2/γ seconds, so between rhythm presses it keeps a factor e^(-γπ/ω). Each damping level multiplies γ by 0.95."),
         ])
     ])
 });
