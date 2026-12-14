@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.40-test-sped-up";
+var version = "1.6.41-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2442,6 +2442,7 @@ var resonanceMenu = ui.createPopup({
             uiNoteLabel("In the s-domain, Λ̇ is multiplied by eᴿᐟ², so build R in the t-domain, then transform to cash it in as Λ before it decays."),
             uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
             uiNoteLabel("Decay: R(t) = Rₘᵢₙ + (R₀ − Rₘᵢₙ)e⁻ᵞᵗ, where each Convolution completion raises Rₘᵢₙ by 10% of Rₘₐₓ. The excess above the floor halves every ln2/γ seconds, so between rhythm presses it keeps a factor e⁻ᵞᵖⁱᐟᵚ. Each damping level multiplies γ by 0.95."),
+            uiNoteLabel("It is recommended to complete a Convolution approximately every e300 ρ, rather than grinding layers early or leaving them late."),
         ])
     ])
 });
