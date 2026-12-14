@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.4-test-sped-up";
+var version = "1.6.5-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -56,6 +56,18 @@ var uiPrimaryButton = (text, onClicked) => ui.createButton({
     textColor: Color.TEXT, fontSize: 15, heightRequest: 48,
     margin: new Thickness(0, 4, 0, 4)
 });
+var uiMenuButton = (text, onClicked) => ui.createFrame({
+    cornerRadius: 10, hasShadow: false, heightRequest: 48,
+    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+    padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
+    content: ui.createLatexLabel({
+        horizontalTextAlignment: TextAlignment.CENTER,
+        verticalTextAlignment: TextAlignment.CENTER,
+        text: text,
+    }),
+    onTouched: (e) => { if (e.type.isReleased()) onClicked(); },
+});
+
 var uiMenuStack = (children) => ui.createStackLayout({
     spacing: 6, padding: new Thickness(6, 4, 6, 4), children: children
 });
@@ -2472,18 +2484,9 @@ var createStatsMenu = () => ui.createPopup({
     content: uiMenuStack([
         uiHeading("Statistics"),
         uiDivider(),
-        uiCard([
-            ui.createLatexLabel({ text: () => {
-                let lines = [];
-                for (let i = 1; i <= 7; i++) {
-                    if (systems[i] && isChallengeCleared[i - 1] == 1) {
-                        let best = Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber());
-                        lines.push(systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(best).toString(2) + "$");
-                    }
-                }
-                return lines.length ? lines.join("\n") : "No assignments completed yet.";
-            } }),
-        ])
+        uiCard([1,2,3,4,5,6,7].filter(i => isChallengeCleared[i - 1] == 1).map(i =>
+            ui.createLatexLabel({ text: systems[i].name + ": $\\rho_{\\max} = " + BigNumber.TEN.pow(Math.max(bestMaxRhoDex[i] || 0, systems[i].maxRho.log10().toNumber(), systems[i].goal.log10().toNumber())).toString(2) + "$" })
+        ).concat(isChallengeCleared.some(x => x == 1) ? [] : [ui.createLatexLabel({ text: "No assignments completed yet." })]))
     ])
 });
 
@@ -2549,11 +2552,11 @@ var createBookMenu = () => ui.createPopup({
                 createChallengeMenu().show();
             },
         }),
-        uiPrimaryButton("Notes", () => createNotesMenu().show()),
-        uiPrimaryButton("Resonance", () => resonanceMenu.show()),
-        uiPrimaryButton("τ / Π info", () => tauInfoMenu.show()),
-        uiPrimaryButton("Automation settings", () => laplaceAutomationMenu.show()),
-        uiPrimaryButton("Statistics", () => createStatsMenu().show()),
+        uiMenuButton("Notes", () => createNotesMenu().show()),
+        uiMenuButton("Resonance", () => resonanceMenu.show()),
+        uiMenuButton("$\\tau$ / $\\Pi$ info", () => tauInfoMenu.show()),
+        uiMenuButton("Automation settings", () => laplaceAutomationMenu.show()),
+        uiMenuButton("Statistics", () => createStatsMenu().show()),
     ])
 });
 
