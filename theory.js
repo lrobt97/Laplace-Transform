@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.32-test-sped-up";
+var version = "1.6.33-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1507,7 +1507,7 @@ var init = () => {
                         }),
                         this.fireButton,
                         ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
-                        uiNoteLabel("R decays at rate gamma and is capped at Rmax. Firing out of phase (cos theta < 0) reduces R, and firing resets theta to pi, so the next peak is pi/omega seconds later."),
+                        uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
             ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
                         ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
                         ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
@@ -2438,10 +2438,10 @@ var resonanceMenu = ui.createPopup({
     content: uiMenuStack([
         uiHeading("Resonance"),
         uiCard([
-            uiNoteLabel("Fire impulses in phase (theta near 0, cos theta near 1) to build amplitude R. In the t-domain, rho dot is multiplied by e^R."),
-            uiNoteLabel("In the s-domain, Lambda dot is multiplied by e^(R/2), so build R in the t-domain, then transform to cash it in as Lambda before it decays."),
-            uiNoteLabel("R decays at rate gamma and is capped at Rmax. Firing out of phase (cos theta < 0) reduces R, and firing resets theta to pi, so the next peak is pi/omega seconds later."),
-            uiNoteLabel("Decay: R(t) = R0 e^(-gamma t). R halves every ln2/gamma seconds, so between rhythm presses it keeps a factor e^(-gamma pi/omega). Each damping level multiplies gamma by 0.95."),
+            uiNoteLabel("Fire impulses in phase (θ near 0, cos θ near 1) to build amplitude R. In the t-domain, ρ̇ is multiplied by eᴿ."),
+            uiNoteLabel("In the s-domain, Λ̇ is multiplied by e^(R/2), so build R in the t-domain, then transform to cash it in as Λ before it decays."),
+            uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
+            uiNoteLabel("Decay: R(t) = R₀e⁻ᵞᵗ. R halves every ln2/γ seconds, so between rhythm presses it keeps a factor e^(-γπ/ω). Each damping level multiplies γ by 0.95."),
         ])
     ])
 });
@@ -2473,7 +2473,7 @@ var tauInfoMenu = ui.createPopup({
         content: uiMenuStack([
             uiHeading("τ"),
             uiCard([
-                ui.createLatexLabel({ fontSize: 12, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
