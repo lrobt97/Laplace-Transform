@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.25-test-sped-up";
+var version = "1.6.26-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2577,7 +2577,11 @@ var createNotesMenu = () => ui.createPopup({
                             source: ImageSource.fromUri("https://raw.githubusercontent.com/lrobt97/Laplace-Transform/test-sped-up/images/sketch_delta.png"),
                             useTint: false, widthRequest: 260, heightRequest: 110,
                             aspect: Aspect.ASPECT_FILL, horizontalOptions: LayoutOptions.CENTER,
-                        })] : [uiNoteLabel(assignmentNotes[i])])
+                        })] : i == 5 ? [uiNoteLabel(assignmentNotes[i]), ui.createImage({
+                            source: ImageSource.fromUri("https://raw.githubusercontent.com/lrobt97/Laplace-Transform/test-sped-up/images/sketch_convolution.png"),
+                            useTint: false, widthRequest: 300, heightRequest: 110,
+                            aspect: Aspect.ASPECT_FILL, horizontalOptions: LayoutOptions.CENTER,
+                        }), uiNoteLabel("sketch copied from a paper I found - 'Representation of the convolution of a boxcar function with itself', ResearchGate. box * box = triangle, who knew")] : [uiNoteLabel(assignmentNotes[i])])
                     ])
                 }).show();
             },
