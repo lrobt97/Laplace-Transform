@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.37-test-sped-up";
+var version = "1.6.38-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1396,7 +1396,7 @@ var init = () => {
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10% of $R_{\\max}$` : ``) + `.`);
+                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10\\% of $R_{\\max}$` : ``) + `.`);
             }
             return rewards;
         }
