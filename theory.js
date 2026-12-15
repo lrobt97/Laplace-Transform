@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.41-test-sped-up";
+var version = "1.6.42-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1371,9 +1371,9 @@ var init = () => {
             }
             else{
                 this.t += dt;
-                this.q = this.getC3(this.c3.upgrade.level) * this.getQT();
+                this.q = this.getQT();
                 this.currency += this.getC1(this.c1.upgrade.level)
-                * this.getC2(this.c2.upgrade.level) * this.q
+                * this.getC2(this.c2.upgrade.level) * this.getC3(this.c3.upgrade.level) * this.q
                 * this.getLambda(this.lambda.upgrade.level)
                 * (theory.publicationMultiplier / BigNumber.TEN.pow(559)).pow(0.022) * dt;
             }
