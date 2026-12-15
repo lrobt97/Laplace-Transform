@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.42-test-sped-up";
+var version = "1.6.43-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -766,7 +766,7 @@ var init = () => {
                 result += "q_t = t^n e^{\\lambda t} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = \\ c_{1s} c_{2s}q_s";
+                result += "\\dot{\\Lambda} = c_1 c_2 c_{1s} c_{2s} q_s";
                 result += "\\\\ q_s = \\frac{n!}{(s - \\lambda)^{(n+1)}}";
             }
             result += "\\end{matrix}"
@@ -968,7 +968,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = \\omega_{t} \\omega_{s} c \\pi^{-q_t} \\\\";
+                result += "\\dot{\\rho} = \\omega_{t} \\omega_{s} \\pi^{-q_t} \\\\";
                 result += "\\dot{q_t} = (c - \\lambda)^2";
             }
             else {
@@ -1182,10 +1182,10 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
-                result += "q_t = u_t(t-\\lambda)c_3 \\\\";
+                result += "q_t = u_t(t-\\lambda)c_{3s}c_3 \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = \\ c_{1s} c_{2s}q_s";
+                result += "\\dot{\\Lambda} = c_1 c_2 c_{1s} c_{2s} q_s";
                 result += "\\\\ q_s = \\frac{c_{3s}}{s}e^{-\\lambda s}";
             }
             result += "\\end{matrix}"
@@ -1410,7 +1410,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\dot{\\rho} = c_{1} c_{2} c_{3} \\lambda q_t" + (getConvolutionCompletions() > 0 ? " (\\Pi/10^{559})^{0.022}" : "") + " \\\\";
+                result += "\\dot{\\rho} = c_{1} c_{2} c_{3} \\lambda q_t" + " (\\Pi/10^{559})^{0.022}" + " \\\\";
                 result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)} \\\\";
             }
             else {
@@ -1661,7 +1661,7 @@ var init = () => {
                 result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2";
                 result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
             }
             result += "\\end{matrix}"
@@ -1851,8 +1851,8 @@ var init = () => {
                 result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 q_s";
-                result += "q_s = \\frac{1}{s}, \\ s = 2, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2";
+                result += "q_s = 1, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
             return result;
