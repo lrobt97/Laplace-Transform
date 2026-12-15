@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.45-test-sped-up";
+var version = "1.6.46-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1657,7 +1657,7 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t = \\delta(t) \\\\";
+                result += "q_t = \\lambda\\delta(t) \\\\";
                 result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
             }
             else {
