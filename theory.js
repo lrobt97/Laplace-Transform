@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.43-test-sped-up";
+var version = "1.6.44-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -766,7 +766,7 @@ var init = () => {
                 result += "q_t = t^n e^{\\lambda t} \\\\";
             }
             else {
-                result += "\\dot{\\Lambda} = c_1 c_2 c_{1s} c_{2s} q_s";
+                result += "\\dot{\\Lambda} = c_{1s} c_{2s} q_s";
                 result += "\\\\ q_s = \\frac{n!}{(s - \\lambda)^{(n+1)}}";
             }
             result += "\\end{matrix}"
@@ -1134,7 +1134,7 @@ var init = () => {
         getC2S(level) { return BigNumber.THREE.pow(level * 0.1); }
         getC3S(level) { return BigNumber.TWO.pow(level); }
         getQS() {
-            let s = BigNumber.from(1/this.t)
+            let s = BigNumber.from(1/Math.max(this.t, 1e-9))
             return this.getC3S(this.c3s.upgrade.level) / s * BigNumber.E.pow(-1 * this.getLambda(this.lambda.upgrade.level) * s)
         }   
         getLambda(level) { return 25 * 0.9 ** level; }
