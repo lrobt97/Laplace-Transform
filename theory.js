@@ -29,7 +29,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
     : 8000 + (tauDex - 500) / 0.05;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.46-test-sped-up";
+var version = "1.6.47-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1577,6 +1577,7 @@ var init = () => {
                 description: (_) => Utils.getMath("R_{\\max} = 5 + 5 \\cdot " + this.rCap.upgrade.level),
                 info: (amount) => Utils.getMathTo("R_{\\max} =" + this.getRCap(this.rCap.upgrade.level), "R_{\\max}=" + this.getRCap(this.rCap.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(10)),
+                maxLevel: 5,
                 laplaceUpgrade: true
             }
 
