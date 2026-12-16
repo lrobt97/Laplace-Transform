@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.48-test-sped-up";
+var version = "1.6.49-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -57,6 +57,12 @@ var uiMenuButton = (labelText, onTap) => ui.createFrame({
 });
 
 var uiNoteLabel = (noteText) => ui.createLabel({
+    text: noteText, fontSize: 15, lineHeight: 1.4,
+    fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
+    textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
+});
+
+var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({
     text: noteText, fontSize: 15, lineHeight: 1.4,
     fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
     textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
@@ -2190,7 +2196,7 @@ var updateAvailability = () => {
     systems[6].fireUpgrade.isAvailable = activeSystemId == 6 && !laplaceActive;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (mainFireUpgrade) mainFireUpgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[5] == 1;
-    if (resonanceCapUpgrade) { resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1; resonanceCapUpgrade.maxLevel = 4 + (getConvolutionCompletions() >= 10 ? 3 : 0); }
+    if (resonanceCapUpgrade) { resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1; resonanceCapUpgrade.maxLevel = Math.max(resonanceCapUpgrade.level, 4 + (getConvolutionCompletions() >= 10 ? 3 : 0)); }
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
@@ -2250,7 +2256,7 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  */
 var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
     ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \\Psi\\right), \\ \\Psi = 10^{" + getPsiDex().toFixed(1) + "}"
-    : "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\right)";
+    : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2508,12 +2514,12 @@ var assignmentNotes = {
 
 
 var rewardNotes = {
-    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of λ, so finishing more assignments makes λ grow faster.",
-    2: "The reward increases the exponent on ṫ, so time itself flows faster in the t-domain. Formula: ṫ exponent = 1 + 0.01 · level",
-    3: "Ω = ω_t · ω_s. Allows a common multiplier across both domains to smooth progression.",
-    4: "Ω gains an exponent that grows with the value of t. Formula: Ω → Ω^(1 + log₁₀(1+t)/450)",
-    5: "Repeatable ten times. Each completion lowers α by 0.1 (to −1) which increases the difficulty. The reward doubles Λ production, and raises the floor of R by 10% of R_max. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier",
-    7: "This assignment has unlimited tiers. Each completion raises the tier n by 1 and the goal by e10. It's also possible to complete multiple tiers in one run if you can reach the goal of the nth tier. The reward is Ψ = 10^(n²/370), which multiplies the publication multiplier past its cap: Π = min(τ³/2, 10⁹⁵⁰· Ψ).",
+    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of $\lambda$, so finishing more assignments makes $\lambda$ grow faster.",
+    2: "The reward increases the exponent on $\dot{t}$, so time itself flows faster in the t-domain. Formula: $\dot{t}$ exponent = $1 + 0.01 \cdot \text{level}$",
+    3: "$\Omega = \omega_t \cdot \omega_s$. Allows a common multiplier across both domains to smooth progression.",
+    4: "$\Omega$ gains an exponent that grows with the value of $t$. Formula: $\Omega \rightarrow \Omega^{1 + \log_{10}(1+t)/450}$",
+    5: "Repeatable ten times. Each completion lowers $\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\Lambda$ production, and raises the floor of $R$ by $10\%$ of $R_{\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier",
+    7: "This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\Psi = 10^{n^2/370}$, which multiplies the publication multiplier past its cap: $\Pi = \min(\tau^3/2, 10^{950} \cdot \Psi)$.",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -2566,7 +2572,7 @@ var createNotesMenu = () => ui.createPopup({
                             useTint: false, widthRequest: 300, heightRequest: 110,
                             aspect: Aspect.ASPECT_FILL, horizontalOptions: LayoutOptions.CENTER,
                         }), uiNoteLabel("sketch copied from a paper I found - 'Representation of the convolution of a boxcar function with itself', ResearchGate. box * box = triangle, who knew")] : [uiNoteLabel(assignmentNotes[i])]),
-                        ...(isChallengeCleared[i - 1] == 1 && rewardNotes[i] ? [uiCard([uiNoteLabel(rewardNotes[i])])] : [])
+                        ...(isChallengeCleared[i - 1] == 1 && rewardNotes[i] ? [uiCard([uiRewardNoteLabel(rewardNotes[i])])] : [])
                     ])
                 }).show();
             },
