@@ -19,7 +19,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.67-test-sped-up";
+var version = "1.6.68-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1904,11 +1904,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t^* = \\lambda \\";
-                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString() + (a7Completions > 0 ? ", \\ \\lambda = \\lambda_0 + 0.0038\\log_{10}(1+\\Psi)" : "");
+                result += "q_t^* = \\lambda \\\\";
+                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
                 result += "q_s^s = \\lambda^{1/s} \\\\";
+                if (a7Completions > 0) result += "\\lambda = \\lambda_0 + 0.0038\\log_{10}(1+\\Psi) \\\\";
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s} q_s";
             }
             result += "\\end{matrix}"
