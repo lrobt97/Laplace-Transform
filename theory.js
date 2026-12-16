@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.60-test-sped-up";
+var version = "1.6.61-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -63,7 +63,7 @@ var uiNoteLabel = (noteText) => ui.createLabel({
 });
 
 var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({
-    text: noteText, fontSize: 15, lineHeight: 1.4,
+    text: noteText, fontSize: 15,
     fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
     textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
 });
