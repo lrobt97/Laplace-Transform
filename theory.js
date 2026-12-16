@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.63-test-sped-up";
+var version = "1.6.64-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1721,6 +1721,7 @@ var init = () => {
             this.maxRho = BigNumber.ONE;
             this.pendingCompletions = 0;
             this.tickAccumulator = 0;
+            this.lnQT = 0;
             this.updateGoal();
 
             this.c1 = {
@@ -1787,7 +1788,9 @@ var init = () => {
         goalDex() { return 60 + 10 * (a7Completions + this.pendingCompletions); }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // Multiplicative Laplace transform: q_t^* = lambda, so
-        // q_t = lambda^t (t in whole 1s ticks) and rho = c1 c2 q_t - C
+        // ln q_t accumulates ln(lambda) per whole 1s tick (NOT
+        // lambda^t: raising lambda must not apply retroactively to
+        // t already accumulated) and rho = c1 c2 q_t - C
         // instantaneously (not rho-dot). In the s-domain
         // q_s^s = lambda^(1/s), i.e. q_s = lambda^(1/s^2), and
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
@@ -1795,7 +1798,7 @@ var init = () => {
         // Lambda in the s-domain.
         getLambda(level) { return 1 + 0.01 * level; }
         getS(level) { return Math.pow(0.9, level); }
-        getQT() { return BigNumber.from(this.getLambda(this.lambdaUpgrade.upgrade.level)).pow(this.t); }
+        getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
             let lambda = this.getLambda(this.lambdaUpgrade.upgrade.level);
             let s = this.getS(this.sUpgrade.upgrade.level);
@@ -1825,11 +1828,18 @@ var init = () => {
                 this.laplaceCurrency += this.getLambdaRate() * dt;
             }
             else{
-                // 1s tick rate: t advances in whole seconds.
+                // 1s tick rate: t advances in whole seconds, and
+                // ln q_t accumulates at the CURRENT lambda. Lambda
+                // cannot change mid-tick (no purchases while offline),
+                // so this is exact for arbitrarily large dt (offline
+                // progress) in O(1): ln q_t += ln(lambda) * seconds.
                 this.tickAccumulator += dt;
-                while (this.tickAccumulator >= 1) {
-                    this.tickAccumulator -= 1;
-                    this.t += 1;
+                let wholeSeconds = Math.floor(this.tickAccumulator);
+                if (wholeSeconds > 0) {
+                    this.tickAccumulator -= wholeSeconds;
+                    this.t += wholeSeconds;
+                    this.lnQT += wholeSeconds
+                        * Math.log(this.getLambda(this.lambdaUpgrade.upgrade.level));
                 }
                 this.updateCurrency();
             }
@@ -1841,6 +1851,7 @@ var init = () => {
                 resetUpgrades(this.upgrades);
                 this.t = 0;
                 this.tickAccumulator = 0;
+                this.lnQT = 0;
                 this.currency = BigNumber.ONE;
                 this.laplaceCurrency = BigNumber.ZERO;
                 this.maxRho = BigNumber.ONE;
@@ -1876,6 +1887,7 @@ var init = () => {
                 result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
+                result += "q_s^s = \\lambda^{1/s} \\\\";
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s} q_s";
             }
             result += "\\end{matrix}"
@@ -1913,6 +1925,7 @@ var init = () => {
                 maxRho: `${this.maxRho.toBase64String()}`,
                 pendingCompletions: `${this.pendingCompletions}`,
                 tickAccumulator: `${this.tickAccumulator}`,
+                lnQT: `${this.lnQT}`,
                 // Redundant with the game's own upgrade saving (ids 701-706),
                 // so levels survive regardless of restore order; C is
                 // derived from the t-domain levels.
@@ -1935,6 +1948,16 @@ var init = () => {
                     if(isFinite(level) && level >= 0) upgrade.upgrade.level = level;
                 });
             }
+            if('lnQT' in values) {
+                let lnQT = parseFloat(values.lnQT);
+                if(isFinite(lnQT)) this.lnQT = Math.max(0, lnQT);
+            } else {
+                // Legacy save (pre-accumulation): q_t was lambda^t, so
+                // preserve the saved q_t exactly as ln q_t = t ln(lambda)
+                // at the restored lambda level.
+                this.lnQT = this.t
+                    * Math.log(this.getLambda(this.lambdaUpgrade.upgrade.level));
+            }
             // Goal depends on a7Completions, which the global loader
             // restores after the systems; it re-runs updateGoal() then.
             this.updateGoal();
@@ -1944,6 +1967,7 @@ var init = () => {
             resetUpgrades(this.upgrades);
             this.t = 0;
             this.tickAccumulator = 0;
+            this.lnQT = 0;
             this.currency = BigNumber.ONE;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
