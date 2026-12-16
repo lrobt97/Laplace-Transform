@@ -7,29 +7,17 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 
 var id = "LT";
 var name = "Laplace Transforms";
-// Tau is piecewise in log10(rho): the first e2000 rho is worth e100 tau,
-// e2000-e8000 is worth a further e400 tau, and the final e2000 rho to
-// e10000 is worth a further e100 tau (e600 tau in total).
-//   log10(tau) = 0.05 * dex                    (dex <= 2000)
-//              = 100 + (dex - 2000) / 15       (2000 < dex <= 8000)
-//              = 500 + 0.05 * (dex - 8000)     (dex > 8000)
-// Pi = tau^3 / 2 in the first segment reproduces the old rho^0.15 Pi
-// scale (e300 at rho e2000). Beyond tau e100 the exponent drops to
-// 2.21, so Pi grows at 0.147 dex per dex of rho in the middle segment
-// (close to the old pace), reaching e742 at rho e5000, where it is
-// hard-capped: publications stop increasing Pi beyond that point and
-// the theory hits a wall there. Simulated pacing: Assignment 1 inside
-// a week, all ten Convolution completions at about 100 days.
+// Tau: log10(tau) = 0.05r (r <= 8000), then 400 + 0.1(r - 8000),
+// capping at e600 tau at rho e10000. Pi = min(tau^3/2, 10^950 Psi),
+// exponent fixed at 3; Psi from Assignment 7 tiers raises the cap.
 const piCapDex = 950;
-var getTauDex = (rhoDex) => rhoDex <= 2000 ? 0.05 * rhoDex
-    : rhoDex <= 8000 ? 100 + (rhoDex - 2000) / 15
-    : 500 + 0.05 * (rhoDex - 8000);
-var getRhoDexFromTauDex = (tauDex) => tauDex <= 100 ? tauDex / 0.05
-    : tauDex <= 500 ? 2000 + (tauDex - 100) * 15
-    : 8000 + (tauDex - 500) / 0.05;
+var getTauDex = (rhoDex) => rhoDex <= 8000 ? 0.05 * rhoDex
+    : Math.min(600, 400 + 0.1 * (rhoDex - 8000));
+var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
+    : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.47-test-sped-up";
+var version = "1.6.48-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -118,18 +106,11 @@ var fireResonanceImpulse = () => {
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-// Assignment 7 reward: banked multiplicative publication multiplier Phi.
-// Each completion banks dex(Phi) += 0.25 * (min(dex reached in A7, 90) / 60),
-// scaled by main-game progress since the last completion, so the loop
-// of revisiting A7 and pushing the main game paces the endgame.
-var phiDex = 0;
+// Assignment 7 reward: Psi = 10^(n^2/370), n = handed-in tiers.
+var phiDex = 0; // legacy save compat only
 var lastA7MainDex = 0;
 var a7Completions = 0;
-// Pi* unlocks after first Assignment 7 completion: an additional
-// publication multiplier Pi* = (rho_max / 10^5000)^(0.012 + 0.00075x),
-// where x is the Phi exponent. Banking Phi makes Pi* scaling less harsh.
-var getPiStarDex = () => isChallengeCleared[6]
-    ? (0.012 + 0.00075 * phiDex) * Math.max(0, getMainRhoDex() - 5000) : 0;
+var getPsiDex = () => isChallengeCleared[6] ? a7Completions * a7Completions / 370 : 0;
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1;
 
@@ -222,6 +203,7 @@ var init = () => {
         resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 2 and impulse swing proportionally";
         resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + "\\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
+        resonanceCapUpgrade.maxLevel = 4; // last cost e4800; Convolution 10 raises limit by 3
         resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
             new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
         resonanceOmegaUpgrade.getDescription = (_) => "Increase resonance frequency";
@@ -1159,11 +1141,11 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].currency >= BigNumber.TEN.pow(2300);
+            return systems[0].currency >= BigNumber.TEN.pow(2400);
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e2300`;
+            return `\\rho > 1e2400`;
         }
 
         rewardsList() {
@@ -1336,11 +1318,12 @@ var init = () => {
         // completion needs more main-game progress and the tenth
         // requires rho e5800. Goal rises 0.5 dex per completion.
         updateGoal() {
-            this.goal = BigNumber.TEN.pow(25 + 2.5 * getConvolutionCompletions());
+            let completions = getConvolutionCompletions();
+            this.goal = BigNumber.TEN.pow(completions >= 9 ? 75 : 25 + 5 * completions);
         }
 
         unlockRhoDex() {
-            return 3400 + Math.round(2400 * Math.min(getConvolutionCompletions(), 9) / 9);
+            return [3400, 3700, 4000, 4400, 4800, 5200, 5600, 6400, 7000, 7600][Math.min(getConvolutionCompletions(), 9)];
         }
 
         getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
@@ -1397,7 +1380,7 @@ var init = () => {
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push(`Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10\\% of $R_{\\max}$` : ``) + `.`);
+                rewards.push((getConvolutionCompletions() == 9 ? `Tenth completion also raises the resonance cap upgrade limit by 3 levels. ` : ``) + `Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10\\% of $R_{\\max}$` : ``) + `.`);
             }
             return rewards;
         }
@@ -1742,6 +1725,7 @@ var init = () => {
                 description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(1.8)),
+                maxLevel: 9,
                 laplaceUpgrade: false,
             }
             this.c2 = {
@@ -1749,6 +1733,7 @@ var init = () => {
                 description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
+                maxLevel: 1,
                 laplaceUpgrade: false
             }
             this.c1s = {
@@ -1784,15 +1769,13 @@ var init = () => {
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // Multiplicative calculus: integration is a product, so each
         // tick multiplies rho by e^(k dt) instead of adding to it.
-        // k grows with banked Phi, so revisits reach further.
+        // k grows with Psi, so revisits reach further.
         getK() {
             // Lambda banked in the s-domain feeds back into k, so
             // transforming is worthwhile: k *= (1 + log10(1+Lambda)/10).
             return 0.006 * this.getC1(this.c1.upgrade.level).toNumber()
                 * this.getC2(this.c2.upgrade.level).toNumber()
-                * Math.exp(phiDex / 50 - a7Completions / 100)
-                * Math.pow(10, 0.001 * getPiStarDex())
-                * (1 + (BigNumber.ONE + this.laplaceCurrency).log10().toNumber() / 10);
+                * Math.min(1.2, 1 + (BigNumber.ONE + this.laplaceCurrency).log10().toNumber() / 10);
         }
         getLambdaRate() {
             return this.getC1S(this.c1s.upgrade.level)
@@ -1825,18 +1808,18 @@ var init = () => {
         }
 
         unlockCondition() {
-            return systems[0].currency >= BigNumber.TEN.pow(6000);
+            return systems[0].currency >= BigNumber.TEN.pow(5000);
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e6000`;
+            return `\\rho > 1e5000`;
         }
 
         rewardsList() {
             return [
-                `Unlock $\\Pi^* = (\\rho_{\\max} / 10^{5000})^{0.012 + 0.00075x}$, an additional publication multiplier. Banking $\\Phi = 10^{x}$ makes its scaling less harsh.`,
-                `Each completion increases the exponent $x$ by $0.18 \\cdot \\min(\\log_{10} \\rho_{\\max}, 90) / 60$, scaled by main-game progress since your last completion.`,
-                `Current exponent $x = ${phiDex.toFixed(2)}$. Revisit after pushing the main game to increase it further.`,
+                `Unlock $\\Psi = 10^{n^2/370}$, where $n$ is the highest tier completed, an additional publication multiplier past the cap.`,
+                `Each completion raises the tier $n$ by 1 and the goal by e10. Multiple tiers can be completed in one run.`,
+                `Current tier $n = ${a7Completions}$, $\\Psi = 10^{${getPsiDex().toFixed(1)}}$.`,
             ];
         }
 
@@ -1849,7 +1832,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\rho \\leftarrow \\rho \\cdot e^{k \\, dt} \\\\";
-                result += "k = 0.006 \\, c_{1} c_{2} (1 + \\log_{10}\\Phi / 100)(1 + \\log_{10}(1+\\Lambda)/10) \\\\";
+                result += "k = 0.006 \\\\, c_{1} c_{2} \\min(1.2, 1 + \\log_{10}(1+\\Lambda)/10) \\\\\\";
             }
             else {
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2";
@@ -1864,7 +1847,7 @@ var init = () => {
             theory.secondaryEquationScale = 1.4;
             let result = "\\begin{matrix}"
             result += "k = " + this.getK().toFixed(4)
-                + ", \\ \\Phi = 10^{" + phiDex.toFixed(2) + "}";
+                + ", \\ \\Psi = 10^{" + getPsiDex().toFixed(1) + "}, \\ n = " + a7Completions;
             result += "\\\\ \\max \\rho = " + this.maxRho.toString()
                 + " / " + this.goal.toString()
                 + ", \\ \\text{pending} = " + this.pendingCompletions;
@@ -1918,7 +1901,7 @@ var init = () => {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_1=" + this.getC1(this.c1.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_1=" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e4, Math.log2(1.8)),
+                costModel: new ExponentialCost(1e7, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
 
@@ -2042,7 +2025,7 @@ var init = () => {
         getOmega() { return (this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level)); }
         tick(elapsedTime, multiplier, realElapsedTime = elapsedTime) {
             let dt = BigNumber.from(elapsedTime * multiplier);
-            let bonus = theory.publicationMultiplier * BigNumber.TEN.pow(getPiStarDex());
+            let bonus = theory.publicationMultiplier; // Psi inside min in getPublicationMultiplier
             if(automationEnabled){
                 timer += realElapsedTime;
                 if(laplaceActive && timer / 60 >= sDomainTime){
@@ -2207,7 +2190,7 @@ var updateAvailability = () => {
     systems[6].fireUpgrade.isAvailable = activeSystemId == 6 && !laplaceActive;
     challengeUnlock.isAvailable = c1Exponent.level >= 3 && piExponent.level >= 4 && lambdaBase.level >= 2;
     if (mainFireUpgrade) mainFireUpgrade.isAvailable = activeSystemId == 0 && isChallengeCleared[5] == 1;
-    if (resonanceCapUpgrade) resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1;
+    if (resonanceCapUpgrade) { resonanceCapUpgrade.isAvailable = isChallengeCleared[5] == 1; resonanceCapUpgrade.maxLevel = 4 + (getConvolutionCompletions() >= 10 ? 3 : 0); }
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
@@ -2266,8 +2249,8 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
 var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
-    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right) \\cdot \\Pi^*, \\ \\Pi^* = \\left(\\frac{\\rho_{\\max}}{10^{5000}}\\right)^{0.012 + 0.00075x}"
-    : "\\Pi = \\frac{" + symbol + "^{3}}{2}";
+    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \\Psi\\right), \\ \\Psi = 10^{" + getPsiDex().toFixed(1) + "}"
+    : "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\right)";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2275,9 +2258,8 @@ var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
  */
 var getPublicationMultiplier = (tau) => {
     let tauDex = tau.max(BigNumber.ONE).log10().toNumber();
-    let piDex = tauDex <= 100 ? 3 * tauDex
-        : 300 + 2.21 * (tauDex - 100);
-    return BigNumber.TEN.pow(Math.min(piDex, piCapDex)) / 2;
+    let piDex = 3 * tauDex;
+    return BigNumber.TEN.pow(Math.min(piDex, piCapDex + getPsiDex())) / 2;
 }
 
 /**
@@ -2475,11 +2457,11 @@ var tauInfoMenu = ui.createPopup({
         content: uiMenuStack([
             uiHeading("τ"),
             uiCard([
-                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 2000 \\\\ 100 + (r-2000)/15 & 2000 < r \\leq 8000 \\\\ 500 + 0.05(r-8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 8000 \\\\ 400 + 0.1(r-8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiNoteLabel("So the first 10²⁰⁰⁰ of rho is worth 10¹⁰⁰ of tau, the next 10⁶⁰⁰⁰ is worth another 10⁴⁰⁰, and the final 10²⁰⁰⁰ another 10¹⁰⁰."),
+                uiNoteLabel("So the first 10⁸⁰⁰⁰ of rho is worth 10⁴⁰⁰ of tau, and the final 10²⁰⁰⁰ another 10²⁰⁰, capping tau at 10⁶⁰⁰."),
             ]),
         ])
     })
@@ -2522,6 +2504,16 @@ var assignmentNotes = {
     5: "Differential equations were promising, but I've found an even better approach. I can take the convolution of two functions - a kind of average of the two - which has a nice result in the s domain as a simple product of the two.\n\nThis seems promising because I can now change the parameters of functions and model the effects in the s domain.",
     6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when t = 0 where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
     7: "I finally understand what my professor truly wants me to do in this project. He does not want us just to emulate him, he wants us to produce a novel technique.\n\nSo far I have only been looking at conventional calculus techniques. Limits, integrals, derivatives, etc. The multiplicative derivative seems like a promising alternative.\n\nRather than analysing the limits of a difference in values what if I analysed the limits of a ratio of values? I would able to model how fast my simulation multiplies per tick rather than its growth rate! I only care about orders of magnitude anyway, this seems like a much more sensible approach.",
+};
+
+
+var rewardNotes = {
+    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of λ, so finishing more assignments makes λ grow faster.",
+    2: "The reward increases the exponent on ṫ, so time itself flows faster in the t-domain. Formula: ṫ exponent = 1 + 0.01 · level",
+    3: "Ω = ω_t · ω_s. Allows a common multiplier across both domains to smooth progression.",
+    4: "Ω gains an exponent that grows with the value of t. Formula: Ω → Ω^(1 + log₁₀(1+t)/450)",
+    5: "Repeatable ten times. Each completion lowers α by 0.1 (to −1) which increases the difficulty. The reward doubles Λ production, and raises the floor of R by 10% of R_max. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier",
+    7: "This assignment has unlimited tiers. Each completion raises the tier n by 1 and the goal by e10. It's also possible to complete multiple tiers in one run if you can reach the goal of the nth tier. The reward is Ψ = 10^(n²/370), which multiplies the publication multiplier past its cap: Π = min(τ³/2, 10⁹⁵⁰· Ψ).",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -2573,7 +2565,8 @@ var createNotesMenu = () => ui.createPopup({
                             source: ImageSource.fromUri("https://raw.githubusercontent.com/lrobt97/Laplace-Transform/test-sped-up/images/sketch_convolution.png"),
                             useTint: false, widthRequest: 300, heightRequest: 110,
                             aspect: Aspect.ASPECT_FILL, horizontalOptions: LayoutOptions.CENTER,
-                        }), uiNoteLabel("sketch copied from a paper I found - 'Representation of the convolution of a boxcar function with itself', ResearchGate. box * box = triangle, who knew")] : [uiNoteLabel(assignmentNotes[i])])
+                        }), uiNoteLabel("sketch copied from a paper I found - 'Representation of the convolution of a boxcar function with itself', ResearchGate. box * box = triangle, who knew")] : [uiNoteLabel(assignmentNotes[i])]),
+                        ...(isChallengeCleared[i - 1] == 1 && rewardNotes[i] ? [uiCard([uiNoteLabel(rewardNotes[i])])] : [])
                     ])
                 }).show();
             },
@@ -2759,7 +2752,7 @@ var laplaceAutomationMenu = ui.createPopup({
 
 var createChallengePlayPopup = (parent, i) => {
     var challenge = systems[i];
-    var isCompleted = challenge.maxRho >= challenge.goal || (i == 5 && convolutionAlpha < 0) || (i == 7 && phiDex > 0);
+    var isCompleted = challenge.maxRho >= challenge.goal || (i == 5 && convolutionAlpha < 0) || (i == 7 && a7Completions > 0);
 
     let menu;
     let grid = ui.createGrid({
@@ -2911,21 +2904,12 @@ var challengeCompletionMenu = () => {
                                 if(activeSystemId == 5 && convolutionAlpha > -1) {
                                     convolutionAlpha = Math.max(-1, Math.round((convolutionAlpha - 0.1) * 10) / 10);
                                 }
-                                // Assignment 7 is repeatable: bank Phi
-                                // based on rho reached and main progress
-                                // since the last completion.
+                                // Assignment 7 is repeatable: handing in banks pending tiers, raising Psi.
                                 if(activeSystemId == 7) {
-                                    let mainDex = getMainRhoDex();
-                                    let pending = systems[7].pendingCompletions;
-                                    for (let i = 0; i < pending; i++) {
-                                        let goalDex = 60 + 10 * (a7Completions + i);
-                                        phiDex += 0.235 * (Math.min(goalDex, 90) / 60)
-                                            * Math.min(1, Math.max(0, mainDex - lastA7MainDex));
-                                    }
-                                    a7Completions += pending;
+                                    a7Completions += systems[7].pendingCompletions;
                                     systems[7].pendingCompletions = 0;
                                     systems[7].updateGoal();
-                                    lastA7MainDex = mainDex;
+                                    lastA7MainDex = getMainRhoDex();
                                 }
                             }
                             bestMaxRhoDex[activeSystemId] = Math.max(bestMaxRhoDex[activeSystemId] || 0, systems[activeSystemId].maxRho.log10().toNumber());
