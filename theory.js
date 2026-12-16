@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.58-test-sped-up";
+var version = "1.6.59-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1648,7 +1648,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "q_t = \\lambda\\delta(t) \\\\";
-                result += "\\Delta\\rho = c_{1} c_{2} e^{R} \\text{ per impulse} \\\\";
+                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
                 result += "\\dot{\\Lambda} = 10\\lambda c_{1s} c_{2s}^2";
