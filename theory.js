@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.50-test-sped-up";
+var version = "1.6.51-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2514,12 +2514,12 @@ var assignmentNotes = {
 
 
 var rewardNotes = {
-    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of $\lambda$, so finishing more assignments makes $\lambda$ grow faster.",
-    2: "The reward increases the exponent on $\dot{t}$, so time itself flows faster in the t-domain. Formula: $\dot{t}$ exponent = $1 + 0.01 \cdot \text{level}$",
-    3: "$\Omega = \omega_t \cdot \omega_s$. Allows a common multiplier across both domains to smooth progression.",
-    4: "$\Omega$ gains an exponent that grows with the value of $t$. Formula: $\Omega \rightarrow \Omega^{1 + \log_{10}(1+t)/450}$",
-    5: "Repeatable ten times. Each completion lowers $\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\Lambda$ production, and raises the floor of $R$ by $10\%$ of $R_{\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier",
-    7: "This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\Psi = 10^{n^2/370}$, which multiplies the publication multiplier past its cap: $\Pi = \min(\tau^3/2, 10^{950} \cdot \Psi)$.",
+    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of $\\lambda$, so finishing more assignments makes $\\lambda$ grow faster.",
+    2: "The reward increases the exponent on $\\dot{t}$, so time itself flows faster in the t-domain. Formula: $\\dot{t}$ exponent = $1 + 0.01 \\cdot \\text{level}$",
+    3: "$\\Omega = \\omega_t \\cdot \\omega_s$. Allows a common multiplier across both domains to smooth progression.",
+    4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$",
+    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\\n\\nRecommended to push the main game after each completion before attempting the next tier",
+    7: "This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\\Psi = 10^{n^2/370}$, which multiplies the publication multiplier past its cap: $\\Pi = \\min(\\tau^3/2, 10^{950} \\cdot \\Psi)$.",
 };
 
 var createNotesMenu = () => ui.createPopup({
