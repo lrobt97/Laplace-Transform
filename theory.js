@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.61-test-sped-up";
+var version = "1.6.63-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -62,11 +62,7 @@ var uiNoteLabel = (noteText) => ui.createLabel({
     textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
 });
 
-var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({
-    text: noteText, fontSize: 15,
-    fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
-    textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
-});
+var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({ text: noteText, fontSize: 15 });
 
 var uiMenuStack = (children) => ui.createStackLayout({
     spacing: 6, padding: new Thickness(6, 4, 6, 4), children: children
@@ -2941,7 +2937,7 @@ var createChallengeMenu = () => {
                     if (!systems[index].isUnlocked) {
                         return name + " - Locked";
                     }
-                    return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : "")
+                    return name + (index == 5 ? " (" + getConvolutionCompletions() + "/10)" : index == 7 ? " (" + a7Completions + "/$\\infty$)" : "")
                         + (isChallengeCleared[index - 1] == 1 ? " - Completed" : "");
                 }
             }),
@@ -3084,8 +3080,7 @@ var getEquationOverlay = () => {
             borderColor: Color.TRANSPARENT,
             content: ui.createImage({
                 source: () => activeSystemId == 6 ? ImageSource.INFO : activeSystemId == 0 ? ImageSource.BOOK : ImageSource.SETTINGS,
-                aspect: Aspect.ASPECT_FIT, useTint: false,
-                useTint: true,
+                aspect: Aspect.ASPECT_FIT, useTint: true,
             }),
             onTouched: (e) => {
                 if (e.type.isReleased()) {
