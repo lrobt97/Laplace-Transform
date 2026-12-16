@@ -8,8 +8,10 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 var id = "LT";
 var name = "Laplace Transforms";
 // Tau: log10(tau) = 0.05r (r <= 8000), then 400 + 0.1(r - 8000),
-// capping at e600 tau at rho e10000. Pi = min(tau^3/2, 10^950 Psi),
-// exponent fixed at 3; Psi from Assignment 7 tiers raises the cap.
+// capping at e600 tau at rho e10000. Pi hard-capped:
+// Pi = min(tau^3/2, 10^950 * Psi * A), Psi = tau^0.56 (revealed
+// after first A7 completion), A = 2.33^n, n = A7 tiers handed in
+// (max 400), released gradually (see below).
 const piCapDex = 950;
 var getTauDex = (rhoDex) => rhoDex <= 8000 ? 0.05 * rhoDex
     : Math.min(600, 400 + 0.1 * (rhoDex - 8000));
@@ -17,7 +19,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.64-test-sped-up";
+var version = "1.6.67-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -108,11 +110,30 @@ var fireResonanceImpulse = () => {
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-// Assignment 7 reward: Psi = 10^(n^2/420), n = handed-in tiers.
+// Assignment 7 endgame: Psi = tau^0.56 carries ~70% of the dex
+// needed past the Pi hard cap; A = 2.33^n (n handed-in tiers,
+// max 400) carries the rest. A is released gradually: one
+// 20-tier chunk (7.35 dex) integrates over 16.2 days, so bulk
+// hand-ins bank tiers immediately but cannot front-run the year.
+// Hand-in chunk gates (main rho dex) space the 20 runs; excess
+// pending tiers stay banked for the next run.
 var phiDex = 0; // legacy save compat only
 var lastA7MainDex = 0;
 var a7Completions = 0;
-var getPsiDex = () => isChallengeCleared[6] ? a7Completions * a7Completions / 420 : 0;
+var aDexReleased = 0;
+const a7TierDex = Math.log10(2.33);
+const a7ReleaseDexPerSec = 20 * a7TierDex / (16.2 * 86400);
+const a7ChunkGates = [8178,8235,8347,8499,8556,8672,8730,8788,9006,9064,9124,9244,9304,9365,9592,9652,9714,9775,9902];
+var getPsiDex = (tauDex) => a7Completions > 0 ? 0.56 * tauDex : 0;
+var getATargetDex = () => Math.min(a7Completions, 400) * a7TierDex;
+var getADex = () => Math.min(aDexReleased, getATargetDex());
+var getA7AllowedTiers = () => {
+    let allowed = 20;
+    for (let gate of a7ChunkGates) {
+        if (getMainRhoDex() >= gate) allowed += 20; else break;
+    }
+    return Math.min(allowed, 400);
+};
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1;
 
@@ -1765,9 +1786,9 @@ var init = () => {
             this.lambdaUpgrade = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2)),
-                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2), "\\lambda = " + this.getLambda(Math.min(10, this.lambdaUpgrade.upgrade.level + amount)).toFixed(2)),
-                costModel: new ExponentialCost(100, Math.log2(6)),
-                maxLevel: 10,
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2), "\\lambda = " + this.getLambda(Math.min(30, this.lambdaUpgrade.upgrade.level + amount)).toFixed(2)),
+                costModel: new ExponentialCost(100, Math.log2(2)),
+                maxLevel: 30,
                 laplaceUpgrade: true
             }
 
@@ -1782,10 +1803,11 @@ var init = () => {
         getC2(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // Goal increases by 10 dex per completion. Reaching it banks a
-        // pending completion and resets the run at the next goal, so
-        // multiple completions can be earned in one session.
-        goalDex() { return 60 + 10 * (a7Completions + this.pendingCompletions); }
+        // Goal increases by 4 dex per completion. Reaching it banks a
+        // pending completion and raises the goal by e4 without
+        // resetting the run, so multiple tiers can be completed
+        // in one run.
+        goalDex() { return 60 + 4 * (a7Completions + this.pendingCompletions); }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // Multiplicative Laplace transform: q_t^* = lambda, so
         // ln q_t accumulates ln(lambda) per whole 1s tick (NOT
@@ -1796,7 +1818,7 @@ var init = () => {
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
         // lowered with rho in the t-domain, lambda is raised with
         // Lambda in the s-domain.
-        getLambda(level) { return 1 + 0.01 * level; }
+        getLambda(level) { return 1 + 0.01 * level + (a7Completions > 0 ? 0.0038 * 0.56 * getTauDex(getMainRhoDex()) : 0); } // + k log10(1+Psi), k=0.0038, Psi hidden until first completion
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
@@ -1808,9 +1830,9 @@ var init = () => {
             return this.getC1S(this.c1s.upgrade.level)
                 * this.getC2S(this.c2s.upgrade.level) * this.getQS() * 10;
         }
-        // C = total rho spent on t-domain upgrades this tier, derived
+        // C = total rho spent on t-domain upgrades this run, derived
         // from upgrade levels (saved by the game, reset with upgrades
-        // per tier), so purchases genuinely remove rho.
+        // per run), so purchases genuinely remove rho.
         getSpentC() {
             return this.c1.costModel.getSum(0, this.c1.upgrade.level)
                 + this.c2.costModel.getSum(0, this.c2.upgrade.level)
@@ -1818,7 +1840,8 @@ var init = () => {
         }
         updateCurrency() {
             let rho = this.getC1(this.c1.upgrade.level)
-                * this.getC2(this.c2.upgrade.level) * this.getQT() - this.getSpentC();
+                * this.getC2(this.c2.upgrade.level) * this.getQT()
+                - this.getSpentC();
             this.currency = rho > BigNumber.ZERO ? rho : BigNumber.ZERO;
         }
 
@@ -1844,17 +1867,15 @@ var init = () => {
                 this.updateCurrency();
             }
             if (this.currency > this.maxRho) this.maxRho = this.currency;
-            if (this.maxRho >= this.goal) {
-                // Bank a pending tier and reset the run; handing in
-                // (publication) converts pending tiers into Psi.
+            // Bank pending tiers WITHOUT resetting the run: rho, t,
+            // q_t, currencies and upgrades all carry on, the goal
+            // rises by e4 per tier, so multiple tiers can be
+            // completed in one run. Handing in (publication) ends
+            // the run and converts pending tiers into Psi. The
+            // while loop banks several tiers at once if a large
+            // offline tick overshoots multiple goals.
+            while (this.maxRho >= this.goal) {
                 this.pendingCompletions += 1;
-                resetUpgrades(this.upgrades);
-                this.t = 0;
-                this.tickAccumulator = 0;
-                this.lnQT = 0;
-                this.currency = BigNumber.ONE;
-                this.laplaceCurrency = BigNumber.ZERO;
-                this.maxRho = BigNumber.ONE;
                 this.updateGoal();
             }
         }
@@ -1869,9 +1890,9 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Psi = 10^{n^2/420}$, where $n$ is the highest tier completed, an additional publication multiplier past the cap.`,
-                `Each completion raises the tier $n$ by 1 and the goal by e10. Multiple tiers can be completed in one run.`,
-                `Current tier $n = ${a7Completions}$, $\\Psi = 10^{${getPsiDex().toFixed(1)}}$.`,
+                `Unlock $\Psi = \tau^{0.56}$, a new publication multiplier past the hard cap, and $A = 2.33^n$ where $n$ is tiers handed in (max 400): $\Pi = \min(\tau^3/2, 10^{950} \Psi A)$.`,
+                `Each completion raises the tier $n$ by 1 and the goal by e4. Multiple tiers can be completed in one run; $A$ integrates gradually and later chunks are gated by main-game progress.`,
+                `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$ released of $10^{${getATargetDex().toFixed(1)}}$.`,
             ];
         }
 
@@ -1884,7 +1905,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "q_t^* = \\lambda \\";
-                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
+                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString() + (a7Completions > 0 ? ", \\ \\lambda = \\lambda_0 + 0.0038\\log_{10}(1+\\Psi)" : "");
             }
             else {
                 result += "q_s^s = \\lambda^{1/s} \\\\";
@@ -2287,6 +2308,7 @@ var updateAvailability = () => {
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
 var tick = (elapsedTime, multiplier) => {
+    if (aDexReleased < getATargetDex()) aDexReleased = Math.min(getATargetDex(), aDexReleased + a7ReleaseDexPerSec * elapsedTime);
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production 1000x, resonance/automation real time
     let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
     resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
@@ -2336,9 +2358,9 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
-var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
-    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \\Psi\\right), \\ \\Psi = 10^{" + getPsiDex().toFixed(1) + "}"
-    : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
+var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
+    ? "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \Psi A\right), \ \Psi = " + symbol + "^{0.56}, \ A = 10^{" + getADex().toFixed(1) + "}"
+    : "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\right)";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2347,7 +2369,7 @@ var getPublicationMultiplierFormula = (symbol) => isChallengeCleared[6]
 var getPublicationMultiplier = (tau) => {
     let tauDex = tau.max(BigNumber.ONE).log10().toNumber();
     let piDex = 3 * tauDex;
-    return BigNumber.TEN.pow(Math.min(piDex, piCapDex + getPsiDex())) / 2;
+    return BigNumber.TEN.pow(Math.min(piDex, piCapDex + getPsiDex(tauDex) + getADex())) / 2;
 }
 
 /**
@@ -2406,6 +2428,7 @@ var getInternalState = () => {
         phiDex: phiDex,
         lastA7MainDex: lastA7MainDex,
         a7Completions: a7Completions,
+        aDexReleased: aDexReleased,
         laplaceActive: laplaceActive,
         activeSystemId: activeSystemId,
         timer: timer,
@@ -2457,6 +2480,12 @@ var setInternalState = (state) => {
             // now, otherwise the stale low goal banks a spurious tier and
             // wipes the run on the first tick after load.
             if(systems[7]) systems[7].updateGoal();
+        }
+        if('aDexReleased' in values) {
+            let released = parseFloat(values.aDexReleased);
+            if(isFinite(released)) aDexReleased = Math.max(0, released);
+        } else if(a7Completions > 0) {
+            aDexReleased = getATargetDex(); // legacy save: A fully available
         }
         if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
         if('timer' in values) timer = parseFloat(values.timer);
@@ -2593,6 +2622,9 @@ var tauInfoMenu = ui.createPopup({
             uiCard([
                 uiNoteLabel("So the first 10⁸⁰⁰⁰ of rho is worth 10⁴⁰⁰ of tau, and the final 10²⁰⁰⁰ another 10²⁰⁰, capping tau at 10⁶⁰⁰."),
             ]),
+            uiCard([
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\min(\\tau^3/2, 10^{950} \\Psi A)$, $\\Psi = \\tau^{0.56}$, $A = 2.33^n$ integrating gradually (n = " + a7Completions + ", A released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^3/2, 10^{950})$" }),
+            ]),
         ])
     })
 });
@@ -2643,7 +2675,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_t \\cdot \\omega_s$. Allows a common multiplier across both domains to smooth progression.",
     4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$",
     5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\\n\\nRecommended to push the main game after each completion before attempting the next tier",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda$ and $\\rho = c_1c_2q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this tier. Lower $s$ in the t-domain and raise $\\lambda$ (capped at 1.1) in the s-domain. This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\\Psi = 10^{n^2/420}$, which multiplies the publication multiplier past its cap: $\\Pi = \\min(\\tau^3/2, 10^{950} \\cdot \\Psi)$.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \lambda$ and $\rho = c_1c_2q_t - C$, where $C$ is the total $\rho$ spent on upgrades this run. Lower $s$ in the t-domain and raise $\lambda$ in the s-domain; after the first completion $\lambda$ also gains $0.0038\log_{10}(1+\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal by $e4$, and multiple tiers can be completed in one run. The reward past the publication hard cap is $\Psi = \tau^{0.56}$ together with $A = 2.33^n$ ($n$ up to 400): $\Pi = \min(\tau^3/2, 10^{950} \cdot \Psi \cdot A)$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -2660,8 +2692,6 @@ var createNotesMenu = () => ui.createPopup({
                 uiCard([uiNoteLabel(laplaceTransformNotes)])
             ])
         }).show()),
-        uiMenuButton("Resonance", () => resonanceMenu.show()),
-        uiMenuButton("$\\tau$ explanation", () => tauInfoMenu.show()),
         ...[1,2,3,4,5,6,7].map(i => ui.createFrame({
             cornerRadius: 10, hasShadow: false, heightRequest: 48,
             borderColor: uiAccent(), backgroundColor: Color.MEDIUM_BACKGROUND,
@@ -2696,13 +2726,36 @@ var createNotesMenu = () => ui.createPopup({
                             useTint: false, widthRequest: 300, heightRequest: 110,
                             aspect: Aspect.ASPECT_FILL, horizontalOptions: LayoutOptions.CENTER,
                         }), uiNoteLabel("sketch copied from a paper I found - 'Representation of the convolution of a boxcar function with itself', ResearchGate. box * box = triangle, who knew")] : [uiNoteLabel(assignmentNotes[i])]),
-                        ...(isChallengeCleared[i - 1] == 1 && rewardNotes[i] ? [uiCard([uiRewardNoteLabel(rewardNotes[i])])] : [])
                     ])
                 }).show();
             },
         }))
     ])
 });
+
+var createFormulaeMenu = () => {
+    let rewardButtons = [1,2,3,4,5,7]
+        .filter(i => isChallengeCleared[i - 1] == 1 && rewardNotes[i])
+        .map(i => uiMenuButton(systems[i].name, () => ui.createPopup({
+            isPeekable: true,
+            title: systems[i].name,
+            content: uiMenuStack([
+                uiHeading(systems[i].name),
+                uiCard([uiRewardNoteLabel(rewardNotes[i])])
+            ])
+        }).show()));
+    return ui.createPopup({
+        isPeekable: true,
+        title: "Formulae",
+        content: uiMenuStack([
+            uiHeading("Formulae"),
+            uiDivider(),
+            uiMenuButton("Resonance", () => resonanceMenu.show()),
+            uiMenuButton("$\\tau$ explanation", () => tauInfoMenu.show()),
+            ...(rewardButtons.length ? rewardButtons : [uiCard([uiNoteLabel("Complete an assignment to unlock its formulae.")])])
+        ])
+    });
+};
 
 var createBibliographyMenu = () => {
     let entries = ["Paul's Online Notes - Laplace Transforms (tutorial.math.lamar.edu). Clearest explanation I found, with tables. Start here.",
@@ -2746,6 +2799,7 @@ var createBookMenu = () => ui.createPopup({
             },
         }),
         uiMenuButton("Notes", () => createNotesMenu().show()),
+        uiMenuButton("Formulae", () => createFormulaeMenu().show()),
         uiMenuButton("Automation settings", () => laplaceAutomationMenu.show()),
         uiMenuButton("Statistics", () => createStatsMenu().show()),
         uiMenuButton("Bibliography", () => createBibliographyMenu().show()),
@@ -3036,8 +3090,9 @@ var challengeCompletionMenu = () => {
                                 }
                                 // Assignment 7 is repeatable: handing in banks pending tiers, raising Psi.
                                 if(activeSystemId == 7) {
-                                    a7Completions += systems[7].pendingCompletions;
-                                    systems[7].pendingCompletions = 0;
+                                    let convertible = Math.max(0, Math.min(systems[7].pendingCompletions, getA7AllowedTiers() - a7Completions));
+                                    a7Completions += convertible;
+                                    systems[7].pendingCompletions -= convertible; // excess stays banked
                                     systems[7].updateGoal();
                                     lastA7MainDex = getMainRhoDex();
                                 }
