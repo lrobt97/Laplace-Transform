@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.51-test-sped-up";
+var version = "1.6.53-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1724,6 +1724,7 @@ var init = () => {
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
             this.pendingCompletions = 0;
+            this.tickAccumulator = 0;
             this.updateGoal();
 
             this.c1 = {
@@ -1744,9 +1745,10 @@ var init = () => {
             }
             this.c1s = {
                 internalId: 3,
-                description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
+                description: (_) => Utils.getMath("c_{1s} = e^{" + this.c1s.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
-                costModel: new ExponentialCost(100, Math.log2(3)),
+                costModel: new ExponentialCost(50, Math.log2(10)),
+                maxLevel: 8,
                 laplaceUpgrade: true
             }
             this.c2s = {
@@ -1757,7 +1759,24 @@ var init = () => {
                 laplaceUpgrade: true
             }
 
-            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s];
+            this.sUpgrade = {
+                internalId: 5,
+                description: (_) => Utils.getMath("s = 0.9^{" + this.sUpgrade.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("s =" + this.getS(this.sUpgrade.upgrade.level).toFixed(3), "s=" + this.getS(Math.min(22, this.sUpgrade.upgrade.level + amount)).toFixed(3)),
+                costModel: new ExponentialCost(100, Math.log2(10)),
+                maxLevel: 22,
+                laplaceUpgrade: false
+            }
+            this.lambdaUpgrade = {
+                internalId: 6,
+                description: (_) => Utils.getMath("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2)),
+                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2), "\\lambda=" + this.getLambda(Math.min(10, this.lambdaUpgrade.upgrade.level + amount)).toFixed(2)),
+                costModel: new ExponentialCost(100, Math.log2(6)),
+                maxLevel: 10,
+                laplaceUpgrade: true
+            }
+
+            this.upgrades = [this.c1, this.c2, this.c1s, this.c2s, this.sUpgrade, this.lambdaUpgrade];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
                 upgrade.upgrade = temp;
@@ -1766,46 +1785,61 @@ var init = () => {
 
         getC1(level) { return Utils.getStepwisePowerSum(level, 2, 10, 1); }
         getC2(level) { return BigNumber.from(1.8).pow(level); }
-        getC1S(level) { return BigNumber.E.pow(level * 0.5); }
+        getC1S(level) { return BigNumber.E.pow(level); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
         // Goal increases by 10 dex per completion. Reaching it banks a
         // pending completion and resets the run at the next goal, so
         // multiple completions can be earned in one session.
         goalDex() { return 60 + 10 * (a7Completions + this.pendingCompletions); }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
-        // Multiplicative calculus: integration is a product, so each
-        // tick multiplies rho by e^(k dt) instead of adding to it.
-        // k grows with Psi, so revisits reach further.
-        getK() {
-            // Lambda banked in the s-domain feeds back into k, so
-            // transforming is worthwhile: k *= (1 + log10(1+Lambda)/10).
-            return 0.006 * this.getC1(this.c1.upgrade.level).toNumber()
-                * this.getC2(this.c2.upgrade.level).toNumber()
-                * Math.min(1.2, 1 + (BigNumber.ONE + this.laplaceCurrency).log10().toNumber() / 10);
+        // Multiplicative Laplace transform: q_t^* = lambda, so
+        // q_t = lambda^t (t in whole 1s ticks) and rho = c1 c2 q_t
+        // instantaneously (not rho-dot). In the s-domain
+        // q_s^s = lambda^(1/s), i.e. q_s = lambda^(1/s^2), and
+        // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
+        // lowered with rho in the t-domain, lambda is raised with
+        // Lambda in the s-domain.
+        getLambda(level) { return 1 + 0.01 * level; }
+        getS(level) { return Math.pow(0.9, level); }
+        getQT() { return BigNumber.from(this.getLambda(this.lambdaUpgrade.upgrade.level)).pow(this.t); }
+        getQS() {
+            let lambda = this.getLambda(this.lambdaUpgrade.upgrade.level);
+            let s = this.getS(this.sUpgrade.upgrade.level);
+            return BigNumber.from(lambda).pow(1 / (s * s));
         }
         getLambdaRate() {
             return this.getC1S(this.c1s.upgrade.level)
-                * this.getC2S(this.c2s.upgrade.level).pow(2) * 10;
+                * this.getC2S(this.c2s.upgrade.level) * this.getQS() * 10;
+        }
+        updateCurrency() {
+            this.currency = this.getC1(this.c1.upgrade.level)
+                * this.getC2(this.c2.upgrade.level) * this.getQT();
         }
 
         tick(elapsedTime, _) {
             let dt = elapsedTime;
             if (laplaceActive){
-                // q_s = 1/s at s = 2. Lambda accumulates additively and
-                // boosts k in the t-domain.
                 this.laplaceCurrency += this.getLambdaRate() * dt;
             }
             else{
-                this.t += dt;
-                this.currency *= BigNumber.E.pow(this.getK() * dt);
+                // 1s tick rate: t advances in whole seconds.
+                this.tickAccumulator += dt;
+                while (this.tickAccumulator >= 1) {
+                    this.tickAccumulator -= 1;
+                    this.t += 1;
+                }
+                // rho is instantaneous, so t-domain upgrade costs act
+                // as rho thresholds: spending is overwritten next tick.
+                this.updateCurrency();
             }
-            if (this.currency > this.maxRho){
-                this.maxRho = this.currency
-            }
+            if (this.currency > this.maxRho) this.maxRho = this.currency;
             if (this.maxRho >= this.goal) {
+                // Bank a pending tier and reset the run; handing in
+                // (publication) converts pending tiers into Psi.
                 this.pendingCompletions += 1;
                 resetUpgrades(this.upgrades);
                 this.t = 0;
+                this.tickAccumulator = 0;
                 this.currency = BigNumber.ONE;
                 this.laplaceCurrency = BigNumber.ZERO;
                 this.maxRho = BigNumber.ONE;
@@ -1837,12 +1871,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "\\rho \\leftarrow \\rho \\cdot e^{k \\, dt} \\\\";
-                result += "k = 0.006 c_{1} c_{2} \\min(1.2, 1 + \\log_{10}(1+\\Lambda)/10)";
+                result += "q_t^* = \\lambda, \\ q_t = \\lambda^t \\\\";
+                result += "\\rho = c_{1} c_{2} q_t";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 \\\\";
-                result += "q_s = 1, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
+                result += "q_s^s = \\lambda^{1/s}, \\ q_s = \\lambda^{1/s^2} \\\\";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s} q_s";
             }
             result += "\\end{matrix}"
             return result;
@@ -1852,7 +1886,8 @@ var init = () => {
             theory.secondaryEquationHeight = 100;
             theory.secondaryEquationScale = 1.4;
             let result = "\\begin{matrix}"
-            result += "k = " + this.getK().toFixed(4)
+            result += "\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2)
+                + ", \\ s = " + this.getS(this.sUpgrade.upgrade.level).toFixed(3)
                 + ", \\ \\Psi = 10^{" + getPsiDex().toFixed(1) + "}, \\ n = " + a7Completions;
             result += "\\\\ \\max \\rho = " + this.maxRho.toString()
                 + " / " + this.goal.toString()
@@ -1862,7 +1897,8 @@ var init = () => {
         }
 
         tertiaryEquation() {
-            return "t = " + this.t.toFixed(2)
+            return "t = " + this.t.toFixed(0)
+                + ", \\ q_t = " + this.getQT().toString()
                 + ", \\ \\dot{\\Lambda} = " + this.getLambdaRate().toString();
         }
 
@@ -1872,13 +1908,17 @@ var init = () => {
                 isUnlocked: `${this.isUnlocked}`,
                 currency: `${this.currency.toBase64String()}`,
                 laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
-                maxRho: `${this.maxRho.toBase64String()}`
+                maxRho: `${this.maxRho.toBase64String()}`,
+                pendingCompletions: `${this.pendingCompletions}`,
+                tickAccumulator: `${this.tickAccumulator}`
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
             if(values.t) { this.t = parseFloat(values.t); }
+            if(values.pendingCompletions) { this.pendingCompletions = parseInt(values.pendingCompletions); this.updateGoal(); }
+            if(values.tickAccumulator) { this.tickAccumulator = parseFloat(values.tickAccumulator); }
             if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
             if(values.currency) this.currency = parseBigNumBSF(values.currency);
             if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
@@ -1888,9 +1928,11 @@ var init = () => {
         processPublish(){
             resetUpgrades(this.upgrades);
             this.t = 0;
+            this.tickAccumulator = 0;
             this.currency = BigNumber.ONE;
-            this.laplaceCurrency = BigNumber.ONE;
+            this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
+            this.updateGoal();
         }
     }
 
@@ -2519,7 +2561,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_t \\cdot \\omega_s$. Allows a common multiplier across both domains to smooth progression.",
     4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$",
     5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\\n\\nRecommended to push the main game after each completion before attempting the next tier",
-    7: "This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\\Psi = 10^{n^2/370}$, which multiplies the publication multiplier past its cap: $\\Pi = \\min(\\tau^3/2, 10^{950} \\cdot \\Psi)$.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda$ so $q_t = \\lambda^t$ and $\\rho = c_1c_2q_t$, while $q_s^s = \\lambda^{1/s}$. Lower $s$ in the t-domain and raise $\\lambda$ (capped at 1.1) in the s-domain. This assignment has unlimited tiers. Each completion raises the tier $n$ by 1 and the goal by $e10$. It's also possible to complete multiple tiers in one run if you can reach the goal of the $n$th tier. The reward is $\\Psi = 10^{n^2/370}$, which multiplies the publication multiplier past its cap: $\\Pi = \\min(\\tau^3/2, 10^{950} \\cdot \\Psi)$.",
 };
 
 var createNotesMenu = () => ui.createPopup({
