@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.53-test-sped-up";
+var version = "1.6.54-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2252,6 +2252,7 @@ var tick = (elapsedTime, multiplier) => {
     let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
     resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
     resonanceBar.progressColor = Math.cos(barPhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
+    a7TickBar.progress = activeSystemId == 7 ? Math.min(1, Math.max(0, systems[7].tickAccumulator)) : 0;
     if (activeSystemId > 0) bestMaxRhoDex[activeSystemId] = Math.max(bestMaxRhoDex[activeSystemId] || 0, systems[activeSystemId].maxRho.log10().toNumber());
     currency.value = systems[activeSystemId].currency;
     laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
@@ -2494,7 +2495,37 @@ var resonanceBar = ui.createProgressBar({
     heightRequest: 6,
     margin: new Thickness(10, 2, 10, 2),
     isVisible: () => (activeSystemId == 0 && isChallengeCleared[5] == 1) || activeSystemId == 6,
-    row: 2,
+    row: 3,
+});
+
+// Assignment 7 ticks once per second (t advances in whole seconds);
+// this bar fills over that second. SDK ImageSource has no clock/timer
+// icon, so a "1s" label sits beside the bar instead.
+var a7TickBar = ui.createProgressBar({
+    progressColor: uiAccent(),
+    progress: 0,
+    heightRequest: 6,
+    margin: new Thickness(4, 2, 10, 2),
+    verticalOptions: LayoutOptions.CENTER,
+    column: 1,
+});
+var a7TickRow = ui.createGrid({
+    row: 0,
+    columnDefinitions: ["auto", "*"],
+    columnSpacing: 0,
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    isVisible: () => activeSystemId == 7,
+    children: [
+        ui.createLabel({
+            text: "1s",
+            fontSize: 11,
+            textColor: uiAccent(),
+            verticalTextAlignment: TextAlignment.CENTER,
+            margin: new Thickness(10, 0, 0, 0),
+            column: 0,
+        }),
+        a7TickBar,
+    ]
 });
 
 var tauInfoMenu = ui.createPopup({
@@ -3064,10 +3095,11 @@ var getCurrencyBarDelegate = () => {
     laplaceButton.isVisible = () => laplaceTransformUnlock.level > 0;
     currencyBar = ui.createGrid({
         margin: new Thickness(0, 3, 0, 0),
-        rowDefinitions: ["auto", "auto", "auto", "auto"],
+        rowDefinitions: ["auto", "auto", "auto", "auto", "auto"],
         children: [
+            a7TickRow,
             ui.createStackLayout({
-                row: 0,
+                row: 1,
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
                 orientation: StackOrientation.HORIZONTAL,
                 children: [
@@ -3090,7 +3122,7 @@ var getCurrencyBarDelegate = () => {
                 ]
             }),
             ui.createGrid({
-                row: 1,
+                row: 2,
                 columnDefinitions: ["*", "*"],
                 columnSpacing: 0,
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
@@ -3102,7 +3134,7 @@ var getCurrencyBarDelegate = () => {
             }),
             resonanceBar,
             ui.createFrame({
-                row: 3,
+                row: 4,
                 heightRequest: 2,
             })
         ]
