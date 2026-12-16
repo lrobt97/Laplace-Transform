@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.54-test-sped-up";
+var version = "1.6.55-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1770,7 +1770,7 @@ var init = () => {
             this.lambdaUpgrade = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2)),
-                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2), "\\lambda=" + this.getLambda(Math.min(10, this.lambdaUpgrade.upgrade.level + amount)).toFixed(2)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2), "\\lambda = " + this.getLambda(Math.min(10, this.lambdaUpgrade.upgrade.level + amount)).toFixed(2)),
                 costModel: new ExponentialCost(100, Math.log2(6)),
                 maxLevel: 10,
                 laplaceUpgrade: true
