@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.59-test-sped-up";
+var version = "1.6.60-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1916,19 +1916,32 @@ var init = () => {
                 laplaceCurrency: `${this.laplaceCurrency.toBase64String()}`,
                 maxRho: `${this.maxRho.toBase64String()}`,
                 pendingCompletions: `${this.pendingCompletions}`,
-                tickAccumulator: `${this.tickAccumulator}`
+                tickAccumulator: `${this.tickAccumulator}`,
+                // Redundant with the game's own upgrade saving (ids 701-706),
+                // so levels survive regardless of restore order; C is
+                // derived from the t-domain levels.
+                upgradeLevels: this.upgrades.map(upgrade => upgrade.upgrade.level)
             })
         }
 
         setInternalState(state) {
             let values = JSON.parse(state);
-            if(values.t) { this.t = parseFloat(values.t); }
-            if(values.pendingCompletions) { this.pendingCompletions = parseInt(values.pendingCompletions); this.updateGoal(); }
-            if(values.tickAccumulator) { this.tickAccumulator = parseFloat(values.tickAccumulator); }
-            if(values.isUnlocked) { this.isUnlocked = values.isUnlocked == "true"; }
+            if('t' in values) { let t = parseFloat(values.t); if(isFinite(t)) this.t = Math.max(0, t); }
+            if('pendingCompletions' in values) { let pending = parseInt(values.pendingCompletions); if(isFinite(pending)) this.pendingCompletions = Math.max(0, pending); }
+            if('tickAccumulator' in values) { let acc = parseFloat(values.tickAccumulator); if(isFinite(acc)) this.tickAccumulator = Math.min(0.999999, Math.max(0, acc)); }
+            if('isUnlocked' in values) { this.isUnlocked = values.isUnlocked === true || values.isUnlocked == "true"; }
             if(values.currency) this.currency = parseBigNumBSF(values.currency);
             if(values.laplaceCurrency) this.laplaceCurrency = parseBigNumBSF(values.laplaceCurrency);
             if(values.maxRho) this.maxRho = parseBigNumBSF(values.maxRho);
+            if(Array.isArray(values.upgradeLevels)) {
+                this.upgrades.forEach((upgrade, i) => {
+                    let level = parseInt(values.upgradeLevels[i]);
+                    if(isFinite(level) && level >= 0) upgrade.upgrade.level = level;
+                });
+            }
+            // Goal depends on a7Completions, which the global loader
+            // restores after the systems; it re-runs updateGoal() then.
+            this.updateGoal();
         }
 
         processPublish(){
@@ -2402,7 +2415,10 @@ var setInternalState = (state) => {
             theory.invalidateSecondaryEquation();
             theory.invalidateTertiaryEquation();
         }
-        if('completedChallenges' in values) isChallengeCleared = values.completedChallenges;
+        if('completedChallenges' in values && Array.isArray(values.completedChallenges)) {
+            isChallengeCleared = values.completedChallenges;
+            while(isChallengeCleared.length < 7) isChallengeCleared.push(0);
+        }
         if('convolutionAlpha' in values) {
             convolutionAlpha = Math.max(-1, Math.min(0, parseFloat(values.convolutionAlpha)));
             if (systems[5]) systems[5].updateGoal();
@@ -2412,7 +2428,16 @@ var setInternalState = (state) => {
         if('resonanceAmplitude' in values) resonanceAmplitude = parseFloat(values.resonanceAmplitude);
         if('phiDex' in values) phiDex = parseFloat(values.phiDex);
         if('lastA7MainDex' in values) lastA7MainDex = parseFloat(values.lastA7MainDex);
-        if('a7Completions' in values) a7Completions = parseInt(values.a7Completions);
+        if('a7Completions' in values) {
+            let completions = parseInt(values.a7Completions);
+            if(isFinite(completions)) a7Completions = Math.max(0, completions);
+            if(a7Completions > 0) isChallengeCleared[6] = 1;
+            // Systems were restored before a7Completions, so Assignment 7
+            // computed its goal without the handed-in tiers. Recompute it
+            // now, otherwise the stale low goal banks a spurious tier and
+            // wipes the run on the first tick after load.
+            if(systems[7]) systems[7].updateGoal();
+        }
         if('laplaceActive' in values) { changeLaplace(values.laplaceActive, true); }
         if('timer' in values) timer = parseFloat(values.timer);
         if('tDomainTime' in values) {
