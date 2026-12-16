@@ -17,7 +17,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.49-test-sped-up";
+var version = "1.6.50-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -1838,10 +1838,10 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\rho \\leftarrow \\rho \\cdot e^{k \\, dt} \\\\";
-                result += "k = 0.006 \\\\, c_{1} c_{2} \\min(1.2, 1 + \\log_{10}(1+\\Lambda)/10) \\\\\\";
+                result += "k = 0.006 c_{1} c_{2} \\min(1.2, 1 + \\log_{10}(1+\\Lambda)/10)";
             }
             else {
-                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2";
+                result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s}^2 \\\\";
                 result += "q_s = 1, \\ k \\text{ gains } (1 + \\log_{10}(1+\\Lambda)/10)";
             }
             result += "\\end{matrix}"
