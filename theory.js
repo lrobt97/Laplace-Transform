@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.80-test-sped-up";
+var version = "1.6.81-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -892,7 +892,11 @@ var init = () => {
                 internalId: 1,
                 description: (_) => Utils.getMath("\\omega_{t} = 6^{" + this.omegaT.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
-                costModel: new ExponentialCost(1e1, Math.log2(6)),
+                // Cost growth 8 > effect growth 6: at growth 6 the next level
+                // always cost ~10/omega_s seconds of production, a self-feeding
+                // loop to rho e10000 in minutes (playtester, 2026-12-17).
+                // Growth must also beat the omega_s loop threshold ~7.7.
+                costModel: new ExponentialCost(1e1, Math.log2(8)),
                 laplaceUpgrade: false,
             }
 
