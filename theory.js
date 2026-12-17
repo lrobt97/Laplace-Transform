@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.75-test-sped-up";
+var version = "1.6.76-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2423,8 +2423,10 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
+// Short form only: full Psi/A definitions live in the Notebook
+// (Formulae / tau menu), this popup formula must fit the screen.
 var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
-    ? "\\Pi = \\Psi A \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right), \\ \\Psi = \\left(\\max\\left(1, \\frac{" + symbol + "}{10^{300}}\\right)\\right)^{0.595}, \\ A = 10^{" + getADex().toFixed(1) + "}"
+    ? "\\Pi = \\Psi A \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)"
     : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
 
 /**
