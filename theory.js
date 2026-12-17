@@ -9,8 +9,8 @@ var id = "LT";
 var name = "Laplace Transforms";
 // Tau: log10(tau) = 0.05r (r <= 8000), then 400 + 0.1(r - 8000),
 // capping at e600 tau at rho e10000. Pi hard-capped:
-// Pi = min(tau^3/2, 10^950 * Psi * A), Psi = tau^0.56 (revealed
-// after first A7 completion), A = 2.33^n, n = A7 tiers handed in
+// Pi = Psi * A * min(tau^3/2, 10^950), Psi = tau^0.34 (revealed
+// after first A7 completion), A = 5^n, n = A7 tiers handed in
 // (max 400), released gradually (see below).
 const piCapDex = 950;
 var getTauDex = (rhoDex) => rhoDex <= 8000 ? 0.05 * rhoDex
@@ -19,7 +19,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.72-test-sped-up";
+var version = "1.6.74-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -110,10 +110,12 @@ var fireResonanceImpulse = () => {
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-// Assignment 7 endgame: Psi = tau^0.56 carries ~70% of the dex
-// needed past the Pi hard cap; A = 2.33^n (n handed-in tiers,
-// max 400) carries the rest. A is released gradually: one
-// 20-tier chunk (7.35 dex) integrates over 16.2 days, so bulk
+// Assignment 7 endgame: Pi = Psi * A * min(tau^3/2, 10^950).
+// Psi = tau^0.34 is an additional publication multiplier formula
+// (204 of the ~483 dex needed past the cap at e10000); A = 5^n
+// (n handed-in tiers, max 400) is a flat multiplier carrying the
+// rest (280 dex). A is released gradually: one
+// 20-tier chunk (13.98 dex) integrates over 15.7 days, so bulk
 // hand-ins bank tiers immediately but cannot front-run the year.
 // Hand-in chunk gates (main rho dex) space the 20 runs; excess
 // pending tiers stay banked for the next run.
@@ -121,19 +123,19 @@ var phiDex = 0; // legacy save compat only
 var lastA7MainDex = 0;
 var a7Completions = 0;
 var aDexReleased = 0;
-const a7TierDex = Math.log10(2.33);
-const a7ReleaseDexPerSec = 20 * a7TierDex / (16.2 * 86400);
-const a7ChunkGates = [8178,8235,8347,8499,8556,8672,8730,8788,9006,9064,9124,9244,9304,9365,9592,9652,9714,9775,9902];
+const a7TierDex = Math.log10(5);
+const a7ReleaseDexPerSec = 20 * a7TierDex / (15.7 * 86400);
+const a7ChunkGates = [7368,7489,7609,7730,7851,7975,8117,8258,8400,8541,8683,8824,8966,9107,9248,9390,9531,9673,9814];
 // A7 q_t multiplier decays every tick: q_t^* = lambda^{exp(-t/T)},
 // T = 5400s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
 // by T ln(lambda_max) and rho in A7 can never reach the main game's
 // e5000 unlock, let alone e10000 (see a7_decay_sim.py).  Lambda boost
-// k = 0.0075 (additive k log10(1+Psi)) keeps the final gated run
+// k = 0.0124 (additive k log10(1+Psi)) keeps the final gated run
 // under an hour despite the decay.
 const a7DecaySeconds = 5400;
-const a7LambdaK = 0.0075;
-const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + a7LambdaK * 336.001);
-var getPsiDex = (tauDex) => a7Completions > 0 ? 0.56 * tauDex : 0;
+const a7LambdaK = 0.0124;
+const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + a7LambdaK * 204.001);
+var getPsiDex = (tauDex) => a7Completions > 0 ? tauDex * 0.34 : 0;
 var getATargetDex = () => Math.min(a7Completions, 400) * a7TierDex;
 var getADex = () => Math.min(aDexReleased, getATargetDex());
 var getA7AllowedTiers = () => {
@@ -1836,7 +1838,7 @@ var init = () => {
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
         // lowered with rho in the t-domain, lambda is raised with
         // Lambda in the s-domain.
-        getLambda(level) { return 1 + 0.01 * level + (a7Completions > 0 ? a7LambdaK * 0.56 * getTauDex(getMainRhoDex()) : 0); } // + k log10(1+Psi), k=0.0075, Psi hidden until first completion
+        getLambda(level) { return 1 + 0.01 * level + (a7Completions > 0 ? a7LambdaK * getTauDex(getMainRhoDex()) * 0.34 : 0); } // + k log10(1+Psi), k=0.0124, Psi hidden until first completion
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
@@ -1913,7 +1915,7 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Psi = \\tau^{0.56}$, a new publication multiplier past the hard cap, and $A = 2.33^n$ where $n$ is tiers handed in (max 400): $\\Pi = \\min(\\tau^3/2, 10^{950} \\Psi A)$.`,
+                `Unlock $\\Psi = \\tau^{0.34}$, an additional publication multiplier, and $A = 5^n$ where $n$ is tiers handed in (max 400): $\\Pi = \\Psi A \\min(\\tau^3/2, 10^{950})$.`,
                 `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/5400}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 4. Multiple tiers can be completed in one run; $A$ integrates gradually and later chunks are gated by main-game progress.`,
                 `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$ released of $10^{${getATargetDex().toFixed(1)}}$.`,
             ];
@@ -1928,7 +1930,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "q_t^* = \\lambda^{e^{-t/5400}} \\\\";
-                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.0075 \\log_{10}(1 + \\Psi) \\\\";
+                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.0124 \\log_{10}(1 + \\Psi) \\\\";
                 result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
@@ -2166,7 +2168,7 @@ var init = () => {
         getOmega() { return (this.getOmegaT(this.omegaT.upgrade.level) * this.getOmegaS(this.omegaS.upgrade.level)); }
         tick(elapsedTime, multiplier, realElapsedTime = elapsedTime) {
             let dt = BigNumber.from(elapsedTime * multiplier);
-            let bonus = theory.publicationMultiplier; // Psi inside min in getPublicationMultiplier
+            let bonus = theory.publicationMultiplier; // Psi/A outside min in getPublicationMultiplier
             if(automationEnabled){
                 timer += realElapsedTime;
                 if(laplaceActive && timer / 60 >= sDomainTime){
@@ -2392,7 +2394,7 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
 var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
-    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \\Psi A\\right), \\ \\Psi = " + symbol + "^{0.56}, \\ A = 10^{" + getADex().toFixed(1) + "}"
+    ? "\\Pi = \\Psi A \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right), \\ \\Psi = " + symbol + "^{0.34}, \\ A = 10^{" + getADex().toFixed(1) + "}"
     : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
 
 /**
@@ -2402,7 +2404,8 @@ var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
 var getPublicationMultiplier = (tau) => {
     let tauDex = tau.max(BigNumber.ONE).log10().toNumber();
     let piDex = 3 * tauDex;
-    return BigNumber.TEN.pow(Math.min(piDex, piCapDex + getPsiDex(tauDex) + getADex())) / 2;
+    return BigNumber.TEN.pow(getPsiDex(tauDex) + getADex()
+        + Math.min(piDex - Math.log10(2), piCapDex));
 }
 
 /**
@@ -2656,7 +2659,7 @@ var tauInfoMenu = ui.createPopup({
                 uiRewardNoteLabel("So the first $10^{8000}$ of $\\rho$ is worth $10^{400}$ of $\\tau$, and the final $10^{2000}$ another $10^{200}$, capping $\\tau$ at $10^{600}$."),
             ]),
             uiCard([
-                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\min(\\tau^{3}/2, 10^{950} \\Psi A)$, $\\Psi = \\tau^{0.56}$, $A = 2.33^n$ integrating gradually ($n = " + a7Completions + "$, $A$ released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{950})$" }),
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{950})$, $\\Psi = \\tau^{0.34}$, $A = 5^n$ integrating gradually ($n = " + a7Completions + "$, $A$ released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{950})$" }),
             ]),
         ])
     })
@@ -2708,7 +2711,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_{t} \\cdot \\omega_{s}$. Allows a common multiplier across both domains to smooth progression.",
     4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.",
     5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.0075 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward past the publication hard cap is $\\Psi = \\tau^{0.56}$ together with $A = 2.33^n$ ($n$ up to 400): $\\Pi = \\min(\\tau^{3}/2, 10^{950} \\cdot \\Psi \\cdot A)$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.0124 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward is $\\Psi = \\tau^{0.34}$, an additional publication multiplier, together with the flat multiplier $A = 5^n$ ($n$ up to 400): $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{950})$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
 };
 
 var createNotesMenu = () => ui.createPopup({
