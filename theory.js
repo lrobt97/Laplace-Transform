@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.81-test-sped-up";
+var version = "1.6.82-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -135,6 +135,15 @@ var aDexReleased = 0;
 const a7TierDex = 1; // A = 10^n
 const a7ReleaseDexPerSec = 20 * a7TierDex / (15.7 * 86400);
 const a7ChunkGates = [5526,5720,5914,6108,6303,6497,6691,6885,7079,7273,7515,7788,8061,8334,8607,8880,9153,9426,9699];
+// ---- CHEAT MENU (test branch only; never merge to assignments-5-7) ----
+// Main-game speed multiplier, adjustable 1-1000 in the cheat menu.
+// Assignments always run in real time; resonance phase/decay and the
+// Laplace automation timer also stay real-time (see tick). A-release
+// optionally scales with speed while in the main game so the endgame
+// can be tested without waiting real days.
+var cheatSpeed = 1000;
+var cheatScaleRelease = true;
+var cheatSlots = [null, null, null]; // custom save slots (JSON strings)
 // A7 q_t multiplier decays every tick: q_t^* = lambda^{exp(-t/T)},
 // T = 5400s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
 // by T ln(lambda_max) and rho in A7 can never reach the main game's
@@ -2376,8 +2385,8 @@ var updateAvailability = () => {
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
 var tick = (elapsedTime, multiplier) => {
-    if (aDexReleased < getATargetDex()) aDexReleased = Math.min(getATargetDex(), aDexReleased + a7ReleaseDexPerSec * elapsedTime);
-    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * 1000 : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production 1000x, resonance/automation real time
+    if (aDexReleased < getATargetDex()) aDexReleased = Math.min(getATargetDex(), aDexReleased + a7ReleaseDexPerSec * elapsedTime * ((cheatScaleRelease && activeSystemId == 0) ? cheatSpeed : 1));
+    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * cheatSpeed : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production at cheat speed (1-1000x), assignments/resonance/automation real time
     let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
     resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
     resonanceBar.progressColor = Math.cos(barPhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
@@ -2505,7 +2514,10 @@ var getInternalState = () => {
         timer: timer,
         tDomainTime: tDomainTime,
         sDomainTime: sDomainTime,
-        automationEnabled: automationEnabled
+        automationEnabled: automationEnabled,
+        cheatSpeed: cheatSpeed,
+        cheatScaleRelease: cheatScaleRelease,
+        cheatSlots: cheatSlots
     })
 }
 
@@ -2571,6 +2583,18 @@ var setInternalState = (state) => {
         if('automationEnabled' in values) {
             automationEnabled = values.automationEnabled === true;
             autoLaplaceToggle.isToggled = automationEnabled;
+        }
+        if('cheatSpeed' in values) {
+            let speed = parseFloat(values.cheatSpeed);
+            if(isFinite(speed)) cheatSpeed = Math.max(1, Math.min(1000, speed));
+            if(typeof cheatSpeedSlider !== "undefined" && cheatSpeedSlider) cheatSpeedSlider.value = Math.log10(cheatSpeed);
+        }
+        if('cheatScaleRelease' in values) {
+            cheatScaleRelease = values.cheatScaleRelease === true;
+            if(typeof cheatReleaseToggle !== "undefined" && cheatReleaseToggle) cheatReleaseToggle.isToggled = cheatScaleRelease;
+        }
+        if('cheatSlots' in values && Array.isArray(values.cheatSlots)) {
+            cheatSlots = [values.cheatSlots[0] || null, values.cheatSlots[1] || null, values.cheatSlots[2] || null];
         }
     }
 };
@@ -2710,6 +2734,197 @@ var tauInfoButton = ui.createButton({
     row: 1,
 });
 
+
+
+// ---- Cheat menu (test branch only) ----
+// Preset breakpoints jump the internal state to roughly that stage:
+// cleared flags, Convolution layers, A7 tiers (A fully released),
+// milestones/permanents maxed for the stage, main rho/Lambda set, all
+// system upgrades reset (buy-all from there). Custom slots snapshot
+// the full internal state plus every upgrade level.
+// LIMIT: tau and the publication multiplier are owned by the game,
+// not the theory, so jumping/loading backwards cannot lower them.
+// Publish after a jump to refresh Pi; use a fresh save for a true
+// rollback to an earlier breakpoint.
+var cheatBreakpoints = [
+    { name: "Fresh start", rhoDex: 0, cleared: 0, conv: 0, a7: 0 },
+    { name: "A1 unlock (Lambda e35)", rhoDex: 20, lambdaDex: 35, cleared: 0, conv: 0, a7: 0 },
+    { name: "A2 unlock (t e20)", rhoDex: 60, cleared: 1, conv: 0, a7: 0 },
+    { name: "A3 unlock (rho e1385)", rhoDex: 1385, cleared: 2, conv: 0, a7: 0 },
+    { name: "A4 unlock (rho e2400)", rhoDex: 2400, cleared: 3, conv: 0, a7: 0 },
+    { name: "Convolution 1 gate (rho e3400)", rhoDex: 3400, cleared: 4, conv: 0, a7: 0 },
+    { name: "A6 unlock (Convolution 2 done)", rhoDex: 4000, cleared: 5, conv: 2, a7: 0 },
+    { name: "A7 unlock (rho e5000)", rhoDex: 5000, cleared: 6, conv: 5, a7: 0 },
+    { name: "Pi cap (rho e6000, A7 x20)", rhoDex: 6000, cleared: 7, conv: 7, a7: 20 },
+    { name: "Convolution 10 gate (rho e7600)", rhoDex: 7600, cleared: 7, conv: 9, a7: 100 },
+    { name: "rho e8000 (A7 x160)", rhoDex: 8000, cleared: 7, conv: 10, a7: 160 },
+    { name: "rho e9000 (A7 x280)", rhoDex: 9000, cleared: 7, conv: 10, a7: 280 },
+    { name: "Near end (rho e9900, A7 x380)", rhoDex: 9900, cleared: 7, conv: 10, a7: 380 },
+    { name: "End (rho e10000, A7 x400)", rhoDex: 10000, cleared: 7, conv: 10, a7: 400 },
+];
+var cheatRefresh = () => {
+    currency.value = systems[activeSystemId].currency;
+    laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
+    updateAvailability();
+    theory.invalidatePrimaryEquation();
+    theory.invalidateSecondaryEquation();
+    theory.invalidateTertiaryEquation();
+};
+var cheatApplyBreakpoint = (bp) => {
+    changeLaplace(false, true);
+    activeSystemId = 0;
+    for (let system of systems) system.processPublish();
+    isChallengeCleared = [0, 1, 2, 3, 4, 5, 6].map(i => i < bp.cleared ? 1 : 0);
+    convolutionAlpha = -bp.conv / 10;
+    a7Completions = bp.a7;
+    aDexReleased = Math.min(bp.a7, 400); // A fully released at breakpoint
+    bestMaxRhoDex = [0, 0, 0, 0, 0, 0, 0, 0];
+    resonancePhase = Math.PI;
+    resonanceAmplitude = getResonanceFloor();
+    // Milestones/permanents appropriate to the stage.
+    c1Exponent.level = bp.rhoDex >= 60 ? 3 : 0;
+    piExponent.level = bp.rhoDex >= 60 ? 4 : 0;
+    lambdaBase.level = bp.rhoDex >= 60 ? 2 : 0;
+    challengeUnlock.level = bp.rhoDex >= 60 ? 1 : 0;
+    laplaceTransformUnlock.level = bp.rhoDex >= 20 ? 1 : 0;
+    if (resonanceCapUpgrade) resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0;
+    if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = bp.cleared >= 6 ? 5 : 0;
+    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = 0;
+    for (let i = 1; i <= 7; i++) systems[i].isUnlocked = i <= bp.cleared + 1;
+    systems[5].updateGoal();
+    systems[7].updateGoal();
+    systems[0].currency = bp.rhoDex > 0 ? BigNumber.TEN.pow(bp.rhoDex) : BigNumber.ZERO;
+    systems[0].laplaceCurrency = BigNumber.TEN.pow(bp.lambdaDex !== undefined ? bp.lambdaDex : Math.max(0, bp.rhoDex));
+    systems[0].t = bp.cleared >= 1 ? BigNumber.TEN.pow(20) : BigNumber.ZERO;
+    cheatRefresh();
+};
+var cheatSnapshot = () => {
+    let slots = cheatSlots;
+    cheatSlots = [null, null, null]; // avoid nesting slots inside a slot
+    let internal = getInternalState();
+    cheatSlots = slots;
+    return JSON.stringify({
+        internal: internal,
+        upgradeLevels: systems.map(system => system.upgrades.map(u => u.upgrade.level)),
+        milestones: [c1Exponent.level, piExponent.level, lambdaBase.level, challengeUnlock.level],
+        permanents: [laplaceTransformUnlock.level,
+            resonanceCapUpgrade ? resonanceCapUpgrade.level : 0,
+            resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0,
+            resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0],
+    });
+};
+var cheatLoadSnapshot = (slot) => {
+    if (!slot) return;
+    let data = JSON.parse(slot);
+    let slots = cheatSlots;
+    setInternalState(data.internal);
+    cheatSlots = slots; // loading a slot must not wipe the other slots
+    if (Array.isArray(data.upgradeLevels)) {
+        systems.forEach((system, i) => {
+            if (Array.isArray(data.upgradeLevels[i]))
+                system.upgrades.forEach((u, j) => {
+                    let level = parseInt(data.upgradeLevels[i][j]);
+                    if (isFinite(level) && level >= 0) u.upgrade.level = level;
+                });
+        });
+    }
+    if (Array.isArray(data.milestones)) {
+        c1Exponent.level = data.milestones[0] || 0;
+        piExponent.level = data.milestones[1] || 0;
+        lambdaBase.level = data.milestones[2] || 0;
+        challengeUnlock.level = data.milestones[3] || 0;
+    }
+    if (Array.isArray(data.permanents)) {
+        laplaceTransformUnlock.level = data.permanents[0] || 0;
+        if (resonanceCapUpgrade) resonanceCapUpgrade.level = data.permanents[1] || 0;
+        if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = data.permanents[2] || 0;
+        if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = data.permanents[3] || 0;
+    }
+    if (systems[5]) systems[5].updateGoal();
+    if (systems[7]) systems[7].updateGoal();
+    cheatRefresh();
+};
+var cheatConfirm = (text, action) => {
+    let menu;
+    menu = ui.createPopup({
+        title: "Cheat menu",
+        content: uiMenuStack([
+            uiCard([ui.createLatexLabel({ text: text, horizontalTextAlignment: TextAlignment.CENTER })]),
+            ui.createGrid({
+                columnDefinitions: ["1*", "1*"],
+                children: [
+                    ui.createButton({ column: 0, text: "Apply", onClicked: () => { action(); menu.hide(); } }),
+                    ui.createButton({ column: 1, text: "Cancel", onClicked: () => menu.hide() }),
+                ]
+            }),
+        ])
+    });
+    menu.show();
+};
+var cheatSpeedSlider = ui.createSlider({
+    value: Math.log10(cheatSpeed),
+    minimum: 0,
+    maximum: 3,
+    onValueChanged: () => {
+        cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
+    }
+});
+var cheatReleaseToggle = ui.createSwitch({
+    isToggled: cheatScaleRelease,
+    onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
+});
+var createCheatMenu = () => {
+    let speedButtons = [1, 10, 100, 1000].map((speed, i) => ui.createButton({
+        column: i, text: speed + "x",
+        onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
+    }));
+    let slotRows = [0, 1, 2].map(i => ui.createGrid({
+        columnDefinitions: ["1*", "1*", "1*"],
+        children: [
+            ui.createLatexLabel({ column: 0, text: () => "Slot " + (i + 1) + (cheatSlots[i] ? " (saved)" : " (empty)") }),
+            ui.createButton({ column: 1, text: "Save", onClicked: () => { cheatSlots[i] = cheatSnapshot(); } }),
+            ui.createButton({
+                column: 2, text: "Load",
+                onClicked: () => {
+                    if (cheatSlots[i]) cheatConfirm("Load slot " + (i + 1) + "? Tau and Pi will not go down.", () => cheatLoadSnapshot(cheatSlots[i]));
+                },
+            }),
+        ]
+    }));
+    return ui.createPopup({
+        isPeekable: true,
+        title: "Cheat menu (test branch)",
+        content: ui.createScrollView({
+            heightRequest: 520,
+            content: uiMenuStack([
+                uiHeading("Cheat menu"),
+                uiCard([
+                    ui.createLatexLabel({ text: () => "Main-game speed: " + cheatSpeed + "x (assignments real time)" }),
+                    cheatSpeedSlider,
+                    ui.createGrid({ columnDefinitions: ["1*", "1*", "1*", "1*"], children: speedButtons }),
+                    ui.createLatexLabel({ text: "Scale A-release with speed (main game only)" }),
+                    cheatReleaseToggle,
+                ]),
+                uiHeading("Save slots"),
+                uiCard(slotRows),
+                uiHeading("Breakpoints"),
+                uiCard([ui.createLatexLabel({
+                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A fully released, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
+                })]),
+                ...cheatBreakpoints.map(bp => uiMenuButton(bp.name,
+                    () => cheatConfirm("Jump to: " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
+            ])
+        })
+    });
+};
+var cheatButton = ui.createButton({
+    text: "Cheat",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
+    onClicked: () => createCheatMenu().show(),
+    column: 2,
+    row: 0,
+});
 
 var createStatsMenu = () => {
     let labels = [];
@@ -2874,6 +3089,7 @@ var createBookMenu = () => ui.createPopup({
         uiMenuButton("Automation settings", () => laplaceAutomationMenu.show()),
         uiMenuButton("Statistics", () => createStatsMenu().show()),
         uiMenuButton("Bibliography", () => createBibliographyMenu().show()),
+        uiMenuButton("Cheat menu (test)", () => createCheatMenu().show()),
     ])
 });
 
@@ -3299,14 +3515,15 @@ var getCurrencyBarDelegate = () => {
             }),
             ui.createGrid({
                 row: 2,
-                columnDefinitions: ["*", "*"],
+                columnDefinitions: ["*", "*", "*"],
                 columnSpacing: 0,
                 horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
                 children: [
                     laplaceButton,
                     handInButton,
+                    cheatButton,
                 ],
-                isVisible: () => laplaceButton.isVisible || challengeMenuButton.isVisible || handInButton.isVisible,
+                isVisible: () => true,
             }),
             resonanceBar,
             ui.createFrame({
