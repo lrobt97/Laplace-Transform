@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.76-test-sped-up";
+var version = "1.6.80-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -139,16 +139,15 @@ const a7ChunkGates = [5526,5720,5914,6108,6303,6497,6691,6885,7079,7273,7515,778
 // T = 5400s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
 // by T ln(lambda_max) and rho in A7 can never reach the main game's
 // e5000 unlock, let alone e10000 (see a7_decay_sim.py).
-// Lambda boost 0.004n + 0.01 log10(1+Psi) (n capped at 400):
-// distance-Psi alone gives no boost on early gated runs
-// (Psi = 1 until rho e6000), which simmed at up to 90 min;
-// the per-tier term keeps all 20 gated runs at 33-50 min
-// under the decay model. Psi dex maxes at 0.595*(600-300) =
-// 178.5, so lambda <= 1.30 + 1.6 + 1.785 ~ 4.69 and A7 rho
-// (max net ~e4038) stays far below the e5000 main unlock.
+// Lambda boost 0.01 log10(1+Psi) only (user choice 2026-12-17,
+// reverting the 0.004n per-tier term): distance-Psi gives no
+// boost until rho e6000, so mid-game gated runs sim at
+// 61-90 min. Psi dex maxes at 0.595*(600-300) = 178.5, so
+// lambda <= 1.30 + 1.785 ~ 3.09 and A7 rho stays far below
+// the e5000 main unlock.
 const a7DecaySeconds = 5400;
 const a7LambdaK = 0.01;
-const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + 0.004 * 400 + a7LambdaK * 178.501);
+const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + a7LambdaK * 178.501);
 var getPsiDex = (tauDex) => a7Completions > 0 ? 0.595 * Math.max(0, tauDex - 300) : 0;
 var getATargetDex = () => Math.min(a7Completions, 400) * a7TierDex;
 var getADex = () => Math.min(aDexReleased, getATargetDex());
@@ -1380,7 +1379,7 @@ var init = () => {
         // requires rho e5800. Goal rises 0.5 dex per completion.
         updateGoal() {
             let completions = getConvolutionCompletions();
-            this.goal = BigNumber.TEN.pow(completions >= 9 ? 75 : 25 + 5 * completions);
+            this.goal = BigNumber.TEN.pow(completions >= 9 ? 70 : 25 + 5 * completions); // tenth goal ~94 min at its e7600 gate
         }
 
         unlockRhoDex() {
@@ -1865,7 +1864,7 @@ var init = () => {
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
         // lowered with rho in the t-domain, lambda is raised with
         // Lambda in the s-domain.
-        getLambda(level) { return 1 + 0.01 * level + 0.004 * Math.min(a7Completions, 400) + a7LambdaK * getPsiDex(getTauDex(getMainRhoDex())); } // + 0.004n + 0.01 log10(1+Psi), Psi hidden until first completion
+        getLambda(level) { return 1 + 0.01 * level + a7LambdaK * getPsiDex(getTauDex(getMainRhoDex())); } // + 0.01 log10(1+Psi), Psi hidden until first completion
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
@@ -1957,7 +1956,7 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "q_t^* = \\lambda^{e^{-t/5400}} \\\\";
-                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.004n + 0.01 \\log_{10}(1 + \\Psi) \\\\";
+                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.01 \\log_{10}(1 + \\Psi) \\\\";
                 result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
@@ -2743,7 +2742,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_{t} \\cdot \\omega_{s}$. Allows a common multiplier across both domains to smooth progression.",
     4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.",
     5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.004n + 0.01 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward is $\\Psi = (\\max(1, \\tau/10^{300}))^{0.595}$, an additional publication multiplier that only starts growing once $\\tau$ passes the hard-cap point, together with the flat multiplier $A = 10^n$ ($n$ up to 400): $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{900})$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.01 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward is $\\Psi = (\\max(1, \\tau/10^{300}))^{0.595}$, an additional publication multiplier that only starts growing once $\\tau$ passes the hard-cap point, together with the flat multiplier $A = 10^n$ ($n$ up to 400): $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{900})$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
 };
 
 var createNotesMenu = () => ui.createPopup({
