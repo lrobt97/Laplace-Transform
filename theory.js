@@ -19,7 +19,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
     : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.68-test-sped-up";
+var version = "1.6.72-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -124,6 +124,15 @@ var aDexReleased = 0;
 const a7TierDex = Math.log10(2.33);
 const a7ReleaseDexPerSec = 20 * a7TierDex / (16.2 * 86400);
 const a7ChunkGates = [8178,8235,8347,8499,8556,8672,8730,8788,9006,9064,9124,9244,9304,9365,9592,9652,9714,9775,9902];
+// A7 q_t multiplier decays every tick: q_t^* = lambda^{exp(-t/T)},
+// T = 5400s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
+// by T ln(lambda_max) and rho in A7 can never reach the main game's
+// e5000 unlock, let alone e10000 (see a7_decay_sim.py).  Lambda boost
+// k = 0.0075 (additive k log10(1+Psi)) keeps the final gated run
+// under an hour despite the decay.
+const a7DecaySeconds = 5400;
+const a7LambdaK = 0.0075;
+const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + a7LambdaK * 336.001);
 var getPsiDex = (tauDex) => a7Completions > 0 ? 0.56 * tauDex : 0;
 var getATargetDex = () => Math.min(a7Completions, 400) * a7TierDex;
 var getADex = () => Math.min(aDexReleased, getATargetDex());
@@ -217,14 +226,14 @@ var init = () => {
         laplaceTransformUnlock = theory.createPermanentUpgrade(4, currency, new LinearCost(1e4, 0));
         laplaceTransformUnlock.maxLevel = 1;
         laplaceTransformUnlock.getDescription = (_) => Localization.getUpgradeUnlockDesc("\\text{Laplace transformation}");
-        laplaceTransformUnlock.getInfo = (_) => Utils.getMath("\\mathcal{L}\\{q_t\\} = \\int_{0}^{\\infty}q_te^{-st}dt");
+        laplaceTransformUnlock.getInfo = (_) => Utils.getMath("\\mathcal{L}\\{q_t\\} = \\int_{0}^{\\infty} q_t e^{-st} \\, dt");
     }
 
     {
         resonanceCapUpgrade = theory.createPermanentUpgrade(5, currency,
             new ExponentialCost(BigNumber.TEN.pow(3300), 500 / Math.log10(2)));
         resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 2 and impulse swing proportionally";
-        resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + "\\cos\\theta");
+        resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + " \\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
         resonanceCapUpgrade.maxLevel = 4; // last cost e4800; Convolution 10 raises limit by 3
         resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
@@ -250,15 +259,15 @@ var init = () => {
     // Milestone Upgrades
     {
         c1Exponent = theory.createMilestoneUpgrade(0, 3);
-        c1Exponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("c_1", 0.05);
-        c1Exponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("c_1", "0.05");
+        c1Exponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("c_{1}", 0.05);
+        c1Exponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("c_{1}", "0.05");
         c1Exponent.boughtOrRefunded = (_) => { theory.invalidatePrimaryEquation(); };
         c1Exponent.canBeRefunded = () => challengeUnlock.level === 0;
     }
     {
         piExponent = theory.createMilestoneUpgrade(1, 4);
-        piExponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("Π", "0.1");
-        piExponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("Π", "0.1");
+        piExponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("\\Pi", "0.1");
+        piExponent.getInfo = (_) => Localization.getUpgradeIncCustomExpInfo("\\Pi", "0.1");
         piExponent.boughtOrRefunded = (_) => { theory.invalidatePrimaryEquation(); };
         piExponent.canBeRefunded = () => challengeUnlock.level === 0;
     }
@@ -412,14 +421,14 @@ var init = () => {
             this.maxRho = BigNumber.TEN.pow(0);
             this.goal = BigNumber.from(1e20);
             this.isPaused = false;
-            this.valueOfTText = () => Utils.getMath("t = " + this.t.toPrecision(3) + "\\pi")
+            this.valueOfTText = () => Utils.getMath("t = " + this.t.toPrecision(3))
             this.tSlider = ui.createSlider({
                 minimum: 0,
                 maximum: 64,
                 value: 0,
                 onValueChanged: () => {
                     this.t = Math.floor(this.tSlider.value) / 32;
-                    Utils.getMath("t = " + this.t.toPrecision(3) + "\\pi");
+                    Utils.getMath("t = " + this.t.toPrecision(3));
                 }
             });
             this.pauseSwitch = ui.createSwitch({
@@ -430,8 +439,8 @@ var init = () => {
 
             this.c1 = {
                 internalId: 1,
-                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
@@ -439,21 +448,21 @@ var init = () => {
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
                 laplaceUpgrade: false
             }
             this.c3 = {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_{3} = \\phi^{" + this.c3.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level), "c_{3}=" + this.getC3(this.c3.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{3} = " + this.getC3(this.c3.upgrade.level), "c_{3} = " + this.getC3(this.c3.upgrade.level + amount)),
                 costModel: new ExponentialCost(10000, Math.log2(22)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} = 2^{" + this.c1s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(2000, Math.log2(10)),
                 laplaceUpgrade: true
             }
@@ -461,7 +470,7 @@ var init = () => {
             this.c2s = {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = (-1.5)^{" + this.c2s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new ExponentialCost(500, Math.log2(4)),
                 laplaceUpgrade: true    
             }
@@ -488,7 +497,7 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `\\Lambda > 1e35`;
+            return `\\Lambda \\geq 10^{35}`;
         }
 
         rewardsList() {
@@ -558,12 +567,12 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} \\lambda q_t \\\\";
-                result += "q_t = \\sin(\\pi t) \\\\";
+                result += "q_t = \\sin(\\pi t)";
             }
             else {
-                result += "\\dot{\\Lambda} = c_3RI";
-                result += "\\\\ \\dot{R} = c_{1s}(1 - \\operatorname{Re}(q_s)), \\ \\dot{I} = \\frac{c_{2s}}{1.1 - \\operatorname{Im}(q_s)} \\\\";
-                result += "\\\\ q_s = \\frac{1}{s^2 + 1}";
+                result += "\\dot{\\Lambda} = c_{3} R I";
+                result += "\\\\ \\dot{R} = c_{1s}(1 - \\operatorname{Re}(q_s)), \\ \\dot{I} = \\frac{c_{2s}}{1.1 - \\operatorname{Im}(q_s)}";
+                result += "\\\\ q_s = \\frac{1}{s^{2} + 1}";
             }
             result += "\\end{matrix}"
             return result;
@@ -584,7 +593,7 @@ var init = () => {
                 // Default case
                 let result = "\\begin{matrix}"
                 result += "\\sin(\\pi t) = " + BigNumber.from(Math.sin(Math.PI * this.t))
-                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                result += "\\\\ \\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
                 return result;
             }
@@ -649,8 +658,8 @@ var init = () => {
 
             this.c1 = {
                 internalId: 1,
-                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(1e1, Math.log2(1.8))),
                 laplaceUpgrade: false,
             }
@@ -658,22 +667,22 @@ var init = () => {
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e2, Math.log2(12)),
                 laplaceUpgrade: false
             }
             this.n = {
                 internalId: 3,
                 description: (_) => Utils.getMath("n = " + this.getN(this.n.upgrade.level)),
-                info: (amount) => Utils.getMathTo("n =" + this.getN(this.n.upgrade.level), "n =" + this.getN(this.n.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("n = " + this.getN(this.n.upgrade.level), "n = " + this.getN(this.n.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e3, Math.log2(5e2)),
                 maxLevel: 4,
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1s} = " + this.getC1S(this.c1s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(50, Math.log2(1.8))),
                 laplaceUpgrade: true
             }
@@ -681,7 +690,7 @@ var init = () => {
             this.c2s = {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = 2^{" + this.c2s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(11, Math.log2(11))),
                 laplaceUpgrade: true    
             }
@@ -750,12 +759,12 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `t > 1e20`;
+            return `t \\geq 10^{20}`;
         }
 
         rewardsList() {
             return [
-                `Add an exponent to $\\dot{t}$`
+                `Add an exponent to $\\dot{t}$.`
             ];
         }
 
@@ -768,11 +777,11 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} (1 - q_t) \\\\";
-                result += "q_t = t^n e^{\\lambda t} \\\\";
+                result += "q_t = t^{n} e^{\\lambda t}";
             }
             else {
                 result += "\\dot{\\Lambda} = c_{1s} c_{2s} q_s";
-                result += "\\\\ q_s = \\frac{n!}{(s - \\lambda)^{(n+1)}}";
+                result += "\\\\ q_s = \\frac{n!}{(s - \\lambda)^{n+1}}";
             }
             result += "\\end{matrix}"
             return result;
@@ -792,7 +801,7 @@ var init = () => {
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
                 return result;
             }
@@ -854,29 +863,29 @@ var init = () => {
             this.omegaT = {
                 internalId: 1,
                 description: (_) => Utils.getMath("\\omega_{t} = 6^{" + this.omegaT.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\omega_t =" + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t}=" + this.getOmegaT(this.omegaT.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e1, Math.log2(6)),
                 laplaceUpgrade: false,
             }
 
             this.omegaS = {
                 internalId: 2,
-                description: (_) => Utils.getMath("\\omega_{s} =" + this.getOmegaS(this.omegaS.upgrade.level)),
-                info: (amount) => Utils.getMathTo("\\omega_s =" + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_{s}=" + this.getOmegaS(this.omegaS.upgrade.level + amount)),
+                description: (_) => Utils.getMath("\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level)),
+                info: (amount) => Utils.getMathTo("\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e1, Math.log2(6)),
                 laplaceUpgrade: true,
             }
             this.c = {
                 internalId: 3,
-                description: (_) => Utils.getMath("c = e^" + (this.c.upgrade.level + 1)),
+                description: (_) => Utils.getMath("c = e^{" + (this.c.upgrade.level + 1) + "}"),
                 info: (amount) => Utils.getMathTo("c = " + this.getC(this.c.upgrade.level), "c = " + this.getC(this.c.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e5, Math.log2(1e4)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level)),
-                info: (_) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s} =" + this.getC1S(this.c1s.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1s} = " + this.getC1S(this.c1s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(1.2)),
                 laplaceUpgrade: true,
                 refundable: true,
@@ -885,7 +894,7 @@ var init = () => {
             this.c2s = {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
-                info: (_) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(1.2)),
                 laplaceUpgrade: true,
                 refundable: true
@@ -905,8 +914,8 @@ var init = () => {
             }
             this.resetC1SandC2S = theory.createSingularUpgrade(this.systemId * 100 + 9, currency, new FreeCost())
             {
-                this.resetC1SandC2S.description = Utils.getMath("\\text{Reset c_{1s} and c_{2s}}");
-                this.resetC1SandC2S.info = Utils.getMath("\\text{Reset c_{1s} and c_{2s}}");
+                this.resetC1SandC2S.description = Utils.getMath("\\text{Reset }c_{1s}\\text{ and }c_{2s}");
+                this.resetC1SandC2S.info = Utils.getMath("\\text{Reset }c_{1s}\\text{ and }c_{2s}");
                 this.resetC1SandC2S.boughtOrRefunded = (_) => {
                      this.c1s.upgrade.refund(this.c1s.upgrade.level);
                      this.c2s.upgrade.refund(this.c2s.upgrade.level);
@@ -956,12 +965,12 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e1385`;
+            return `\\rho \\geq 10^{1385}`;
         }
 
         rewardsList() {
             return [
-                `Unlock the terms: $\\Omega$, $\\omega_t$, $\\omega_s$`
+                `Unlock the terms: $\\Omega$, $\\omega_{t}$, $\\omega_{s}$.`
             ];
         }
 
@@ -974,11 +983,11 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = \\omega_{t} \\omega_{s} \\pi^{-q_t} \\\\";
-                result += "\\dot{q_t} = (c - \\lambda)^2";
+                result += "\\dot{q}_t = (c - \\lambda)^{2}";
             }
             else {
                 result += "\\dot{\\Lambda} = \\omega_{t} \\omega_{s} q_s";
-                result += "\\\\ s q_s = \\frac{(c - \\lambda)^2}{s}";
+                result += "\\\\ s q_s = \\frac{(c - \\lambda)^{2}}{s}";
             }
             result += "\\end{matrix}"
             return result;
@@ -991,14 +1000,14 @@ var init = () => {
                 // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "s = \\frac{1}{t}"
-                result += "\\ \\lambda = \\frac{c_{1s}}{c_{2s}}"
+                result += ", \\ \\lambda = \\frac{c_{1s}}{c_{2s}}"
                 result += "\\end{matrix}"
                 return result
             }
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
                 return result;
             }
@@ -1007,10 +1016,10 @@ var init = () => {
         tertiaryEquation() {
             let result = "t = " + this.t.toFixed(2);
             if(laplaceActive){
-                result += ", \\ s = " + this.getS().toString() + ", \\ q_s = " + this.getQS().toString() + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(8);
+                result += ", \\ s = " + this.getS().toString() + ", \\ q_s = " + this.getQS().toString() + ", \\ (c - \\lambda)^{2} = " + this.calculateFactor().toNumber().toFixed(8);
             }
             else{
-                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^2 = " + this.calculateFactor().toNumber().toFixed(4);
+                result += ", \\ q_t = " + this.q.toString() + ", \\ c = " + this.getC(this.c.upgrade.level).toNumber().toFixed(3) + ", \\ \\lambda = " + this.getLambda().toNumber().toFixed(3) + ", \\ (c - \\lambda)^{2} = " + this.calculateFactor().toNumber().toFixed(4);
             }
             return result;
         }
@@ -1063,7 +1072,7 @@ var init = () => {
             this.c1 = {
                 internalId: 1,
                 description: (_) => Utils.getMath("c_{1} = 2^{" + this.c1.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_{2}=" + this.getC1(this.c1.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new SuperExponentialCost(3e1, 8, 1.25).parseCustomCost(),
                 laplaceUpgrade: false,
                 isSuperExponentialCost: true,
@@ -1072,30 +1081,30 @@ var init = () => {
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 3^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new SuperExponentialCost(100, 12, 1.25).parseCustomCost(),
                 laplaceUpgrade: false,
                 isSuperExponentialCost: true
             }
             this.c3 = {
                 internalId: 3,
-                description: (_) => Utils.getMath("c_3 = " + this.getC3(this.c3.upgrade.level) + "c_{3s}"),
-                info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level) ** 2, "c_3 =" + this.getC3(this.c3.upgrade.level + amount) ** 2),
+                description: (_) => Utils.getMath("c_{3} = 2^{" + 0.1 * this.c3.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{3} = " + this.getC3(this.c3.upgrade.level), "c_{3} = " + this.getC3(this.c3.upgrade.level + amount)),
                 costModel: new ExponentialCost(50, Math.log2(1.8)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_{1s} =" + this.getC1S(this.c1s.upgrade.level) + "c_1"),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level) ** 2, "c_{1s} =" + this.getC1S(this.c1s.upgrade.level + amount) ** 2),
+                description: (_) => Utils.getMath("c_{1s} = 2^{" + 0.1 * this.c1s.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(50, Math.log2(1.8)),
                 laplaceUpgrade: true
             }
 
             this.c2s = {
                 internalId: 5,
-                description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level) + "c_2"),
-                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level) ** 2, "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount) ** 2),
+                description: (_) => Utils.getMath("c_{2s} = 3^{" + 0.1 * this.c2s.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(11, Math.log2(3))),
                 laplaceUpgrade: true    
             }
@@ -1168,13 +1177,13 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e2400`;
+            return `\\rho \\geq 10^{2400}`;
         }
 
         rewardsList() {
             return [
-                `Increases $\\Omega$ exponent (t domain only).`,
-                `$\\Omega \\rightarrow \\Omega ^{1 + \\frac{\\log_{10}{(1+t)}}{375}}$`,
+                `Increases the $\\Omega$ exponent (t-domain only).`,
+                `$\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.`,
             ];
         }
 
@@ -1187,10 +1196,10 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} q_t \\\\";
-                result += "q_t = u_t(t-\\lambda)c_{3s}c_3 \\\\";
+                result += "q_t = u(t - \\lambda) c_{3s} c_{3}";
             }
             else {
-                result += "\\dot{\\Lambda} = c_1 c_2 c_{1s} c_{2s} q_s";
+                result += "\\dot{\\Lambda} = c_{1} c_{2} c_{1s} c_{2s} q_s";
                 result += "\\\\ q_s = \\frac{c_{3s}}{s}e^{-\\lambda s}";
             }
             result += "\\end{matrix}"
@@ -1210,7 +1219,7 @@ var init = () => {
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
                 return result;
             }
@@ -1272,8 +1281,8 @@ var init = () => {
 
             this.c1 = {
                 internalId: 1,
-                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
@@ -1281,7 +1290,7 @@ var init = () => {
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 1.8^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
                 laplaceUpgrade: false
             }
@@ -1289,7 +1298,7 @@ var init = () => {
             this.c3 = {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_{3} = 2^{" + this.c3.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_3 =" + this.getC3(this.c3.upgrade.level), "c_{3}=" + this.getC3(this.c3.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{3} = " + this.getC3(this.c3.upgrade.level), "c_{3} = " + this.getC3(this.c3.upgrade.level + amount)),
                 costModel: new ExponentialCost(100, Math.log2(15)),
                 laplaceUpgrade: false
             }
@@ -1297,15 +1306,15 @@ var init = () => {
             this.c1s = {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(25, Math.log2(3)),
                 laplaceUpgrade: true
             }
 
             this.c2s = {
                 internalId: 5,
-                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(250, Math.log2(3))),
                 laplaceUpgrade: true
             }
@@ -1313,7 +1322,7 @@ var init = () => {
             this.lambda = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\lambda = 3^{" + this.lambda.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\lambda =" + this.getLambda(this.lambda.upgrade.level), "\\lambda =" + this.getLambda(this.lambda.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + this.getLambda(this.lambda.upgrade.level), "\\lambda = " + this.getLambda(this.lambda.upgrade.level + amount)),
                 costModel: new ExponentialCost(25, Math.log2(4)),
                 laplaceUpgrade: true
             }
@@ -1321,7 +1330,7 @@ var init = () => {
             this.sUpgrade = {
                 internalId: 7,
                 description: (_) => Utils.getMath("s = 2 \\cdot 0.9^{" + this.sUpgrade.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("s =" + this.getS(this.sUpgrade.upgrade.level), "s=" + this.getS(this.sUpgrade.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("s = " + this.getS(this.sUpgrade.upgrade.level), "s = " + this.getS(this.sUpgrade.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(50)),
                 laplaceUpgrade: false
             }
@@ -1394,7 +1403,7 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e${this.unlockRhoDex()}`;
+            return `\\rho \\geq 10^{${this.unlockRhoDex()}}`;
         }
 
         rewardsList() {
@@ -1403,7 +1412,7 @@ var init = () => {
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push((getConvolutionCompletions() == 9 ? `Tenth completion also raises the resonance cap upgrade limit by 3 levels. ` : ``) + `Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by 10\\% of $R_{\\max}$` : ``) + `.`);
+                rewards.push((getConvolutionCompletions() == 9 ? `Tenth completion also raises the resonance cap upgrade limit by 3 levels. ` : ``) + `Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by $10\\%$ of $R_{\\max}$` : ``) + `.`);
             }
             return rewards;
         }
@@ -1417,10 +1426,10 @@ var init = () => {
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} c_{2} c_{3} \\lambda q_t" + " (\\Pi/10^{559})^{0.022}" + " \\\\";
-                result += "q_t = (f * g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)} \\\\";
+                result += "q_t = (f \\ast g_{\\alpha})(t) = \\frac{t^{\\alpha + 0.8}}{\\Gamma(\\alpha + 1.8)}";
             }
             else {
-                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^2 q_s";
+                result += "\\dot{\\Lambda} = 30 c_{1s} c_{2s}^{2} q_s";
                 result += "\\\\ q_s = f(s) g_{\\alpha}(s)";
             }
             result += "\\end{matrix}"
@@ -1438,7 +1447,7 @@ var init = () => {
             else {
                 result += "\\alpha = " + this.getAlpha().toFixed(1)
                 + ", \\ q_t \\propto t^{" + (this.getAlpha() + 0.8).toFixed(1) + "}";
-                result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+                result += "\\\\ \\rho_{\\max} = " + this.maxRho.toString()
                 + " / " + this.goal.toString();
             }
             result += "\\end{matrix}"
@@ -1516,54 +1525,53 @@ var init = () => {
                                 + ", \\ \\omega = " + this.getOmega().toFixed(2))
                         }),
                         this.fireButton,
-                        ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_1c_2e^R$." }),
-                        uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
-            ui.createLatexLabel({ text: () => "Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$ with $\\gamma = 0.02 \\cdot 0.95^{\\text{level}}$ (currently " + getResonanceGamma().toFixed(3) + "/s). The excess above the floor halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / getResonanceGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi/\\omega$ s apart) it keeps a factor $e^{-\\gamma\\pi/\\omega}$ (currently " + Math.exp(-getResonanceGamma() * Math.PI / getResonanceOmega()).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.95." }),
+                        ui.createLatexLabel({ text: "Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. Each impulse grants $\\Delta\\rho = c_{1}c_{2}e^{R}$." }),
+                        ui.createLatexLabel({ text: "R decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later." }),
                         ui.createLatexLabel({ text: () => "Decay: $R(t) = R_0 e^{-\\gamma t}$ with $\\gamma = 0.18 \\cdot 0.9^{\\text{level}}$ (currently " + this.getGamma().toFixed(3) + "/s). $R$ halves every $\\ln 2/\\gamma$ seconds (currently " + (Math.LN2 / this.getGamma()).toFixed(1) + "s), so between rhythm presses ($\\pi$ s apart) it keeps a factor $e^{-\\gamma\\pi}$ (currently " + Math.exp(-this.getGamma() * Math.PI).toFixed(2) + "). Each damping level multiplies $\\gamma$ by 0.9." }),
-                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10\\lambda c_{1s}c_{2s}^2$, since $\\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
+                        ui.createLatexLabel({ text: "In the s-domain, $\\dot{\\Lambda} = 10 \\lambda c_{1s}c_{2s}^{2}$, since $\\mathcal{L}\\{\\lambda \\delta(t)\\} = \\lambda$. Spend $\\Lambda$ on $\\gamma$ and $R_{\\max}$. Firing resets $\\theta$ to $\\pi$: wait for it to swing back to 0." }),
                     ])
                 ])
             });
 
             this.c1 = {
                 internalId: 1,
-                description: (_) => Utils.getMath("c_1 =" + this.getC1(this.c1.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 3^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(100, Math.log2(3)),
                 laplaceUpgrade: true
             }
             this.c2s = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
                 laplaceUpgrade: true
             }
             this.omega = {
                 internalId: 5,
-                description: (_) => Utils.getMath("\\omega = 0.9^{" + this.omega.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\omega =" + this.getOmega(this.omega.upgrade.level).toFixed(2), "\\omega =" + this.getOmega(this.omega.upgrade.level + amount).toFixed(2)),
+                description: (_) => Utils.getMath("\\omega = 1"),
+                info: (_) => Utils.getMath("\\omega = 1"),
                 costModel: new ExponentialCost(100, Math.log2(3)),
                 laplaceUpgrade: true
             }
             this.damping = {
                 internalId: 6,
                 description: (_) => Utils.getMath("\\gamma = 0.18 \\cdot 0.9^{" + this.damping.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\gamma =" + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma =" + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
+                info: (amount) => Utils.getMathTo("\\gamma = " + this.getGamma(this.damping.upgrade.level).toFixed(4), "\\gamma = " + this.getGamma(this.damping.upgrade.level + amount).toFixed(4)),
                 costModel: new ExponentialCost(1000, Math.log2(3)),
                 laplaceUpgrade: true
             }
@@ -1581,7 +1589,7 @@ var init = () => {
             this.rCap = {
                 internalId: 7,
                 description: (_) => Utils.getMath("R_{\\max} = 5 + 5 \\cdot " + this.rCap.upgrade.level),
-                info: (amount) => Utils.getMathTo("R_{\\max} =" + this.getRCap(this.rCap.upgrade.level), "R_{\\max}=" + this.getRCap(this.rCap.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("R_{\\max} = " + this.getRCap(this.rCap.upgrade.level), "R_{\\max} = " + this.getRCap(this.rCap.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(10)),
                 maxLevel: 5,
                 laplaceUpgrade: true
@@ -1590,7 +1598,7 @@ var init = () => {
             this.tBoost = {
                 internalId: 9,
                 description: (_) => Utils.getMath("\\lambda = 2^{" + this.tBoost.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\lambda =" + Math.pow(2, this.tBoost.upgrade.level), "\\lambda =" + Math.pow(2, this.tBoost.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("\\lambda = " + Math.pow(2, this.tBoost.upgrade.level), "\\lambda = " + Math.pow(2, this.tBoost.upgrade.level + amount)),
                 costModel: new ExponentialCost(1000, Math.log2(50)),
                 laplaceUpgrade: false
             }
@@ -1652,7 +1660,7 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Resonance: fire impulses in phase in the main equation to multiply $\\dot{\\rho}$ by $e^R$.`,
+                `Resonance: fire impulses in phase in the main equation to multiply $\\dot{\\rho}$ by $e^{R}$.`
             ];
         }
 
@@ -1664,12 +1672,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t = \\lambda\\delta(t) \\\\";
-                result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
+                result += "q_t = \\lambda \\delta(t) \\\\";
+                result += "\\Delta\\rho = c_{1} c_{2} e^{R}";
             }
             else {
-                result += "\\dot{\\Lambda} = 10\\lambda c_{1s} c_{2s}^2";
-                result += "\\\\ q_s = \\mathcal{L}\\{\\lambda\\delta(t)\\} = \\lambda";
+                result += "\\dot{\\Lambda} = 10 \\lambda c_{1s} c_{2s}^{2}";
+                result += "\\\\ q_s = \\mathcal{L}\\{\\lambda \\delta(t)\\} = \\lambda";
             }
             result += "\\end{matrix}"
             return result;
@@ -1682,7 +1690,7 @@ var init = () => {
             result += "\\theta = " + this.phase.toFixed(2)
                 + ", \\ R = " + this.amplitude.toFixed(1) + "/" + this.getRCap()
                 + ", \\ \\omega = " + this.getOmega().toFixed(2);
-            result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+            result += "\\\\ \\rho_{\\max} = " + this.maxRho.toString()
                 + " / " + this.goal.toString();
             result += "\\end{matrix}"
             return result;
@@ -1747,30 +1755,30 @@ var init = () => {
 
             this.c1 = {
                 internalId: 1,
-                description: (_) => Utils.getMath("c_1 = 1.1^{" + this.c1.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_1 =" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = 1.1^{" + this.c1.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(10, Math.log2(4)),
                 laplaceUpgrade: false,
             }
             this.c2 = {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 2^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2 =" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e5, Math.log2(1e7)),
                 laplaceUpgrade: false
             }
             this.c1s = {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_{1s} = e^{" + this.c1s.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_{1s} =" + this.getC1S(this.c1s.upgrade.level), "c_{1s}=" + this.getC1S(this.c1s.upgrade.level + amount)),
+                info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
                 costModel: new ExponentialCost(50, Math.log2(10)),
                 maxLevel: 8,
                 laplaceUpgrade: true
             }
             this.c2s = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_{2s} =" + this.getC2S(this.c2s.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_{2s} =" + this.getC2S(this.c2s.upgrade.level), "c_{2s}=" + this.getC2S(this.c2s.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(1000, Math.log2(3))),
                 laplaceUpgrade: true
             }
@@ -1778,7 +1786,7 @@ var init = () => {
             this.sUpgrade = {
                 internalId: 5,
                 description: (_) => Utils.getMath("s = 0.9^{" + this.sUpgrade.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("s =" + this.getS(this.sUpgrade.upgrade.level).toFixed(3), "s=" + this.getS(Math.min(22, this.sUpgrade.upgrade.level + amount)).toFixed(3)),
+                info: (amount) => Utils.getMathTo("s = " + this.getS(this.sUpgrade.upgrade.level).toFixed(3), "s = " + this.getS(Math.min(22, this.sUpgrade.upgrade.level + amount)).toFixed(3)),
                 costModel: new ExponentialCost(100, Math.log2(10)),
                 maxLevel: 22,
                 laplaceUpgrade: false
@@ -1803,28 +1811,38 @@ var init = () => {
         getC2(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // Goal increases by 4 dex per completion. Reaching it banks a
-        // pending completion and raises the goal by e4 without
-        // resetting the run, so multiple tiers can be completed
-        // in one run.
-        goalDex() { return 60 + 4 * (a7Completions + this.pendingCompletions); }
+        // Goal dex rises by 4 per tier. Reaching the goal banks
+        // a pending completion without resetting the run, so
+        // multiple tiers can be completed in one run. The decaying
+        // multiplier bounds rho in a run, so over-banking stalls
+        // against the ceiling without a goal-step modifier.
+        goalDex() {
+            return 60 + 4 * (a7Completions + this.pendingCompletions);
+        }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
-        // Multiplicative Laplace transform: q_t^* = lambda, so
-        // ln q_t accumulates ln(lambda) per whole 1s tick (NOT
-        // lambda^t: raising lambda must not apply retroactively to
-        // t already accumulated) and rho = c1 c2 q_t - C
-        // instantaneously (not rho-dot). In the s-domain
-        // q_s^s = lambda^(1/s), i.e. q_s = lambda^(1/s^2), and
+        // Multiplicative Laplace transform with a decaying
+        // multiplier: q_t^* = lambda^{exp(-t/T)}, T = 5400s, so
+        // (ln q_t)' = ln(lambda) exp(-t/T) and ln q_t accumulates
+        // that integral per whole 1s tick (NOT lambda^t: raising
+        // lambda must not apply retroactively to t already
+        // accumulated, and the exp(-t/T) factor means q_t is
+        // bounded by lambda^T however long a run idles).
+        // rho = c1 c2 q_t - C instantaneously (not rho-dot).
+        // ln q_t is a difference of exponentials, so its
+        // multiplicative Laplace transform is easy: in the
+        // s-domain q_s^s = lambda^{T/(T s + 1)}, i.e.
+        // q_s = lambda^{T/(s (T s + 1))} (recovering the old
+        // q_s^s = lambda^{1/s} as T -> infinity), and
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
         // lowered with rho in the t-domain, lambda is raised with
         // Lambda in the s-domain.
-        getLambda(level) { return 1 + 0.01 * level + (a7Completions > 0 ? 0.0038 * 0.56 * getTauDex(getMainRhoDex()) : 0); } // + k log10(1+Psi), k=0.0038, Psi hidden until first completion
+        getLambda(level) { return 1 + 0.01 * level + (a7Completions > 0 ? a7LambdaK * 0.56 * getTauDex(getMainRhoDex()) : 0); } // + k log10(1+Psi), k=0.0075, Psi hidden until first completion
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
             let lambda = this.getLambda(this.lambdaUpgrade.upgrade.level);
             let s = this.getS(this.sUpgrade.upgrade.level);
-            return BigNumber.from(lambda).pow(1 / (s * s));
+            return BigNumber.from(lambda).pow(a7DecaySeconds / (s * (a7DecaySeconds * s + 1)));
         }
         getLambdaRate() {
             return this.getC1S(this.c1s.upgrade.level)
@@ -1852,24 +1870,29 @@ var init = () => {
             }
             else{
                 // 1s tick rate: t advances in whole seconds, and
-                // ln q_t accumulates at the CURRENT lambda. Lambda
-                // cannot change mid-tick (no purchases while offline),
-                // so this is exact for arbitrarily large dt (offline
-                // progress) in O(1): ln q_t += ln(lambda) * seconds.
+                // ln q_t accumulates ln(lambda) exp(-t/T) at the
+                // CURRENT lambda. Lambda cannot change mid-tick (no
+                // purchases while offline), so the integral over a
+                // tick is exact for arbitrarily large dt (offline
+                // progress) in O(1), and saturates at the q_t
+                // ceiling instead of growing without bound.
                 this.tickAccumulator += dt;
                 let wholeSeconds = Math.floor(this.tickAccumulator);
                 if (wholeSeconds > 0) {
                     this.tickAccumulator -= wholeSeconds;
+                    let tBefore = this.t;
                     this.t += wholeSeconds;
-                    this.lnQT += wholeSeconds
-                        * Math.log(this.getLambda(this.lambdaUpgrade.upgrade.level));
+                    this.lnQT += Math.log(this.getLambda(this.lambdaUpgrade.upgrade.level))
+                        * a7DecaySeconds
+                        * (Math.exp(-tBefore / a7DecaySeconds)
+                            - Math.exp(-this.t / a7DecaySeconds));
                 }
                 this.updateCurrency();
             }
             if (this.currency > this.maxRho) this.maxRho = this.currency;
             // Bank pending tiers WITHOUT resetting the run: rho, t,
             // q_t, currencies and upgrades all carry on, the goal
-            // rises by e4 per tier, so multiple tiers can be
+            // rises by 4 dex per tier, so multiple tiers can be
             // completed in one run. Handing in (publication) ends
             // the run and converts pending tiers into Psi. The
             // while loop banks several tiers at once if a large
@@ -1885,13 +1908,13 @@ var init = () => {
         }
 
         unlockConditionLatex() {
-            return `\\rho > 1e5000`;
+            return `\\rho \\geq 10^{5000}`;
         }
 
         rewardsList() {
             return [
-                `Unlock $\Psi = \tau^{0.56}$, a new publication multiplier past the hard cap, and $A = 2.33^n$ where $n$ is tiers handed in (max 400): $\Pi = \min(\tau^3/2, 10^{950} \Psi A)$.`,
-                `Each completion raises the tier $n$ by 1 and the goal by e4. Multiple tiers can be completed in one run; $A$ integrates gradually and later chunks are gated by main-game progress.`,
+                `Unlock $\\Psi = \\tau^{0.56}$, a new publication multiplier past the hard cap, and $A = 2.33^n$ where $n$ is tiers handed in (max 400): $\\Pi = \\min(\\tau^3/2, 10^{950} \\Psi A)$.`,
+                `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/5400}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 4. Multiple tiers can be completed in one run; $A$ integrates gradually and later chunks are gated by main-game progress.`,
                 `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$ released of $10^{${getATargetDex().toFixed(1)}}$.`,
             ];
         }
@@ -1904,12 +1927,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t^* = \\lambda \\\\";
+                result += "q_t^* = \\lambda^{e^{-t/5400}} \\\\";
+                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.0075 \\log_{10}(1 + \\Psi) \\\\";
                 result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
-                result += "q_s^s = \\lambda^{1/s} \\\\";
-                if (a7Completions > 0) result += "\\lambda = \\lambda_0 + 0.0038\\log_{10}(1+\\Psi) \\\\";
+                result += "q_s^s = \\lambda^{5400/(5400s+1)} \\\\";
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s} q_s";
             }
             result += "\\end{matrix}"
@@ -1923,7 +1946,7 @@ var init = () => {
             result += "\\lambda = " + this.getLambda(this.lambdaUpgrade.upgrade.level).toFixed(2)
                 + ", \\ s = " + this.getS(this.sUpgrade.upgrade.level).toFixed(3)
                 + ", \\ n = " + a7Completions;
-            result += "\\\\ \\max \\rho = " + this.maxRho.toString()
+            result += "\\\\ \\rho_{\\max} = " + this.maxRho.toString()
                 + " / " + this.goal.toString()
                 + ", \\ \\text{pending} = " + this.pendingCompletions;
             result += "\\end{matrix}"
@@ -1980,6 +2003,14 @@ var init = () => {
                 this.lnQT = this.t
                     * Math.log(this.getLambda(this.lambdaUpgrade.upgrade.level));
             }
+            // Migration clamp: saves from before the decaying
+            // multiplier could idle q_t/rho arbitrarily high in A7.
+            // ln q_t, rho and pending are now bounded by design, so
+            // clamp impossible values back to those bounds.
+            if(this.lnQT > a7MaxLnQT) this.lnQT = a7MaxLnQT;
+            if(this.maxRho > BigNumber.TEN.pow(3600)) this.maxRho = BigNumber.TEN.pow(3600);
+            if(this.currency > BigNumber.TEN.pow(3600)) this.currency = BigNumber.TEN.pow(3600);
+            if(this.pendingCompletions > 900) this.pendingCompletions = 900;
             // Goal depends on a7Completions, which the global loader
             // restores after the systems; it re-runs updateGoal() then.
             this.updateGoal();
@@ -2004,36 +2035,37 @@ var init = () => {
             this.systemId = 0;
             this.s = BigNumber.from((1 + 5 ** 0.5) / 2 - 1);
             this.t = BigNumber.ZERO;
+            this.q = BigNumber.ZERO;
             this.currency = BigNumber.ZERO;
             this.laplaceCurrency = BigNumber.ZERO;
             this.c1 = {
                 internalId: 4,
-                description: (_) => Utils.getMath("c_1=" + this.getC1(this.c1.upgrade.level)),
-                info: (amount) => Utils.getMathTo("c_1=" + this.getC1(this.c1.upgrade.level), "c_1=" + this.getC1(this.c1.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
+                info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
                 costModel: new ExponentialCost(1e7, Math.log2(1.8)),
                 laplaceUpgrade: false,
             }
 
             this.c2 = {
                 internalId: 2,
-                description: (_) => Utils.getMath("c_{2}= 2^{" + this.c2.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_2=" + this.getC2(this.c2.upgrade.level), "c_{2}=" + this.getC2(this.c2.upgrade.level + amount)),
+                description: (_) => Utils.getMath("c_{2} = 2^{" + this.c2.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
                 costModel: new ExponentialCost(750, Math.log2(9)),
                 laplaceUpgrade: false
             }
 
             this.c3 = {
                 internalId: 3,
-                description: (_) => Utils.getMath("c_3 = 2^{" + this.c3.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("c_3 = " + this.getC3(this.c3.upgrade.level).toString(), "c_3 = " + this.getC3(this.c3.upgrade.level + amount).toString()),
+                description: (_) => Utils.getMath("c_{3} = 2^{" + this.c3.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("c_{3} = " + this.getC3(this.c3.upgrade.level).toString(), "c_{3} = " + this.getC3(this.c3.upgrade.level + amount).toString()),
                 costModel: new ExponentialCost(100, Math.log2(15)),
                 laplaceUpgrade: false
             }
 
             this.tdot = {
                 internalId: 1,
-                description: (_) => Utils.getMath("\\dot{t} "+ this.getTDotExponentText() +" =" + this.getTDot(this.tdot.upgrade.level)),
-                info: (amount) => Utils.getMathTo("\\dot{t} "+ this.getTDotExponentText() +" = " + this.getTDot(this.tdot.upgrade.level), "\\dot{t}"+ this.getTDotExponentText() +"=" + this.getTDot(this.tdot.upgrade.level + amount)),
+                description: (_) => Utils.getMath("(\\dot{t})" + this.getTDotExponentText() + " = " + this.getTDot(this.tdot.upgrade.level)),
+                info: (amount) => Utils.getMathTo("(\\dot{t})" + this.getTDotExponentText() + " = " + this.getTDot(this.tdot.upgrade.level), "(\\dot{t})" + this.getTDotExponentText() + " = " + this.getTDot(this.tdot.upgrade.level + amount)),
                 costModel: new FirstFreeCost(new ExponentialCost(4e2, Math.log2(15))),
                 laplaceUpgrade: false,
                 maxLevel: 600
@@ -2065,8 +2097,8 @@ var init = () => {
             }
             this.lambdaExponent = {
                 internalId: 8,
-                description: (_) => Localization.getUpgradeIncCustomExpDesc("λ", "0.05"),
-                info: (_) => Localization.getUpgradeIncCustomExpInfo("λ", "0.05"),
+                description: (_) => Localization.getUpgradeIncCustomExpDesc("\\lambda", "0.05"),
+                info: (_) => Localization.getUpgradeIncCustomExpInfo("\\lambda", "0.05"),
                 costModel: new SuperExponentialCost(1e25, 1e10, 1e4).parseCustomCost(),
                 isSuperExponentialCost: true,
                 laplaceUpgrade: true,
@@ -2081,15 +2113,15 @@ var init = () => {
             }
             this.omegaT = {
                 internalId: 10,
-                description: (_) => Utils.getMath("\\omega_t = 2^{" + this.omegaT.upgrade.level + " / 10}"),
-                info: (amount) => Utils.getMathTo("\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_t = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
+                description: (_) => Utils.getMath("\\omega_{t} = 2^{" + this.omegaT.upgrade.level + "/10}"),
+                info: (amount) => Utils.getMathTo("\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
                 costModel: new ExponentialCost(BigNumber.TEN.pow(1400), Math.log2(16)),
                 laplaceUpgrade: false,
             }
             this.omegaS = {
                 internalId: 11,
-                description: (_) => Utils.getMath("\\omega_s = 2^{" + this.omegaS.upgrade.level + "}"),
-                info: (amount) => Utils.getMathTo("\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_s = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
+                description: (_) => Utils.getMath("\\omega_{s} = 2^{" + this.omegaS.upgrade.level + "}"),
+                info: (amount) => Utils.getMathTo("\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
                 costModel: new ExponentialCost(BigNumber.TEN.pow(210), Math.log2(1e4)),
                 laplaceUpgrade: true,
             }
@@ -2203,25 +2235,25 @@ var init = () => {
 
         primaryEquation() {
             theory.primaryEquationHeight = 75;
-            let c1ExponentText = (c1Exponent.level > 0) ? "^{" + (1 + c1Exponent.level * 0.05).toString() + "}" : "";
-            let lambdaExponentText = (this.lambda.upgrade.level > 0) ? "^{" + (1 + this.lambdaExponent.upgrade.level * 0.05).toFixed(2) + "}" : "";
+            let c1ExponentText = (c1Exponent.level > 0) ? "^{" + (1 + c1Exponent.level * 0.05).toFixed(2) + "}" : "";
+            let lambdaExponentText = (this.lambdaExponent.upgrade.level > 0) ? "^{" + (1 + this.lambdaExponent.upgrade.level * 0.05).toFixed(2) + "}" : "";
             let omegaExponentText = isChallengeCleared[3] == 1? "^{" + (1 + isChallengeCleared[3] * (1 + this.t).log10() / 450).toNumber().toFixed(2) + "}" : "";
             let piExponentText = getPiExponent().toFixed(2)
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
                 result += "\\dot{\\rho} = c_{1} "  + c1ExponentText + " c_{2} " + (laplaceTransformUnlock.level > 0? "\\lambda" + lambdaExponentText : "")  + " q_t";
-                if (isChallengeCleared[2] == 1) result += "\\Omega" + omegaExponentText;
-                if (isChallengeCleared[5] == 1) result += "e^{R}";
+                if (isChallengeCleared[2] == 1) result += " \\Omega" + omegaExponentText;
+                if (isChallengeCleared[5] == 1) result += " e^{R}";
                 result += "\\\\ q_t = c_{3}(1-e^{-t})"
-                if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_t \\omega_s"
+                if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_{t} \\omega_{s}"
             }
             else {
-                result += "\\dot{\\Lambda} = \\Pi ^{" + piExponentText + "} q_{s}^{-1}"
-                if (getConvolutionCompletions() > 0) result += "2^{" + getConvolutionCompletions() + "}";
-                if (isChallengeCleared[5] == 1) result += "e^{R/2}";
-                if (isChallengeCleared[2] == 1) result += "\\Omega";
-                result += "\\\\ \\ q_s = \\frac{1}{c_{1s}c_{2s}^2 s(s+1)}"
-                if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_t \\omega_s"
+                result += "\\dot{\\Lambda} = \\Pi^{" + piExponentText + "} q_{s}^{-1}"
+                if (getConvolutionCompletions() > 0) result += " 2^{" + getConvolutionCompletions() + "}";
+                if (isChallengeCleared[5] == 1) result += " e^{R/2}";
+                if (isChallengeCleared[2] == 1) result += " \\Omega";
+                result += "\\\\ q_s = \\frac{1}{c_{1s} c_{2s}^{2} s(s + 1)}"
+                if (isChallengeCleared[2] == 1) result += "\\\\ \\Omega = \\omega_{t} \\omega_{s}"
             }
             result += "\\end{matrix}"
             return result;
@@ -2234,16 +2266,16 @@ var init = () => {
                 // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "\\dot{t} = -t \\\\"
-                result += "\\dot{s} = \\dot{t} \\\\"
-                if (isChallengeCleared[5] == 1) result += "R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ") \\\\";
+                result += "\\dot{s} = t"
+                if (isChallengeCleared[5] == 1) result += "\\\\ R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ")";
                 result += "\\end{matrix}"
                 return result
             }
             else {
                 // Default case
                 let result = "\\begin{matrix}"
-                result += theory.latexSymbol + " = f(\\rho_{\\max}) \\\\";
-                if (isChallengeCleared[5] == 1) result += "R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ") \\\\";
+                result += theory.latexSymbol + " = f(\\rho_{\\max})";
+                if (isChallengeCleared[5] == 1) result += "\\\\ R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ")";
                 result += "\\end{matrix}"
                 return result;
             }
@@ -2251,7 +2283,7 @@ var init = () => {
 
         tertiaryEquation() {
             let result = "t = " + this.t.toString() + ", s = " + this.s.toString() + ", ";
-            if (laplaceActive) result += "q_s ^{-1} = " + this.getQS().toString() + ", \\Pi = " + theory.publicationMultiplier.toString();
+            if (laplaceActive) result += "q_s^{-1} = " + this.getQS().toString() + ", \\Pi = " + theory.publicationMultiplier.toString();
             else result += "q_t = " + this.q.toString();
             return result;
         }
@@ -2360,8 +2392,8 @@ var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.valu
  * @returns {String} LaTeX representation of the publication multiplier formula
  */
 var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
-    ? "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \Psi A\right), \ \Psi = " + symbol + "^{0.56}, \ A = 10^{" + getADex().toFixed(1) + "}"
-    : "\Pi = \min\left(\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\right)";
+    ? "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "} \\Psi A\\right), \\ \\Psi = " + symbol + "^{0.56}, \\ A = 10^{" + getADex().toFixed(1) + "}"
+    : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
 
 /**
  * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
@@ -2551,11 +2583,11 @@ var resonanceMenu = ui.createPopup({
     content: uiMenuStack([
         uiHeading("Resonance"),
         uiCard([
-            uiNoteLabel("Fire impulses in phase (θ near 0, cos θ near 1) to build amplitude R. In the t-domain, ρ̇ is multiplied by eᴿ."),
-            uiNoteLabel("In the s-domain, Λ̇ is multiplied by eᴿᐟ², so build R in the t-domain, then transform to cash it in as Λ before it decays."),
-            uiNoteLabel("R decays at rate γ and is capped at Rₘₐₓ. Firing out of phase (cos θ < 0) reduces R, and firing resets θ to π, so the next peak is π/ω seconds later."),
-            uiNoteLabel("Decay: R(t) = Rₘᵢₙ + (R₀ − Rₘᵢₙ)e⁻ᵞᵗ, where each Convolution completion raises Rₘᵢₙ by 10% of Rₘₐₓ. The excess above the floor halves every ln2/γ seconds, so between rhythm presses it keeps a factor e⁻ᵞᵖⁱᐟᵚ. Each damping level multiplies γ by 0.95."),
-            uiNoteLabel("It is recommended to complete a Convolution approximately every e300 ρ, rather than grinding layers early or leaving them late."),
+            uiRewardNoteLabel("Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^{R}$."),
+            uiRewardNoteLabel("In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays."),
+            uiRewardNoteLabel("$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later."),
+            uiRewardNoteLabel("Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$, where each Convolution completion raises $R_{\\text{floor}}$ by $10\\%$ of $R_{\\max}$. The excess above the floor halves every $\\ln 2/\\gamma$ seconds, so between rhythm presses it keeps a factor $e^{-\\gamma\\pi/\\omega}$. Each damping level multiplies $\\gamma$ by 0.95."),
+            uiRewardNoteLabel("It is recommended to complete a Convolution approximately every time $\\log_{10}\\rho$ rises by 300, rather than grinding layers early or leaving them late."),
         ])
     ])
 });
@@ -2617,14 +2649,14 @@ var tauInfoMenu = ui.createPopup({
         content: uiMenuStack([
             uiHeading("τ"),
             uiCard([
-                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05r & r \\leq 8000 \\\\ 400 + 0.1(r-8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05 r & r \\leq 8000 \\\\ 400 + 0.1(r - 8000) & r > 8000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiNoteLabel("So the first 10⁸⁰⁰⁰ of rho is worth 10⁴⁰⁰ of tau, and the final 10²⁰⁰⁰ another 10²⁰⁰, capping tau at 10⁶⁰⁰."),
+                uiRewardNoteLabel("So the first $10^{8000}$ of $\\rho$ is worth $10^{400}$ of $\\tau$, and the final $10^{2000}$ another $10^{200}$, capping $\\tau$ at $10^{600}$."),
             ]),
             uiCard([
-                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\min(\\tau^3/2, 10^{950} \\Psi A)$, $\\Psi = \\tau^{0.56}$, $A = 2.33^n$ integrating gradually (n = " + a7Completions + ", A released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^3/2, 10^{950})$" }),
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\min(\\tau^{3}/2, 10^{950} \\Psi A)$, $\\Psi = \\tau^{0.56}$, $A = 2.33^n$ integrating gradually ($n = " + a7Completions + "$, $A$ released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{950})$" }),
             ]),
         ])
     })
@@ -2672,11 +2704,11 @@ var assignmentNotes = {
 
 var rewardNotes = {
     1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of $\\lambda$, so finishing more assignments makes $\\lambda$ grow faster.",
-    2: "The reward increases the exponent on $\\dot{t}$, so time itself flows faster in the t-domain. Formula: $\\dot{t}$ exponent = $1 + 0.01 \\cdot \\text{level}$",
-    3: "$\\Omega = \\omega_t \\cdot \\omega_s$. Allows a common multiplier across both domains to smooth progression.",
-    4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$",
-    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\\n\\nRecommended to push the main game after each completion before attempting the next tier",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \lambda$ and $\rho = c_1c_2q_t - C$, where $C$ is the total $\rho$ spent on upgrades this run. Lower $s$ in the t-domain and raise $\lambda$ in the s-domain; after the first completion $\lambda$ also gains $0.0038\log_{10}(1+\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal by $e4$, and multiple tiers can be completed in one run. The reward past the publication hard cap is $\Psi = \tau^{0.56}$ together with $A = 2.33^n$ ($n$ up to 400): $\Pi = \min(\tau^3/2, 10^{950} \cdot \Psi \cdot A)$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
+    2: "The reward increases the exponent on $\\dot{t}$, so time itself flows faster in the t-domain. Formula: exponent $= 1 + 0.01 \\cdot \\text{level}$.",
+    3: "$\\Omega = \\omega_{t} \\cdot \\omega_{s}$. Allows a common multiplier across both domains to smooth progression.",
+    4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.",
+    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.0075 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward past the publication hard cap is $\\Psi = \\tau^{0.56}$ together with $A = 2.33^n$ ($n$ up to 400): $\\Pi = \\min(\\tau^{3}/2, 10^{950} \\cdot \\Psi \\cdot A)$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -2853,14 +2885,14 @@ var laplaceAutomationMenu = ui.createPopup({
                 text: "Time in $t$ domain"
             }),
             ui.createLatexLabel({
-                text: () => Utils.getMath(tDomainTime + " \\text{ mins}")
+                text: () => Utils.getMath(tDomainTime + " \\text{ min}")
             }),
             tDomainSlider,
             ui.createLatexLabel({
                 text: "Time in $s$ domain"
             }),
             ui.createLatexLabel({
-                text: () => Utils.getMath(sDomainTime + " \\text{ mins}")
+                text: () => Utils.getMath(sDomainTime + " \\text{ min}")
             }),
             sDomainSlider,
             ui.createGrid({
@@ -3070,12 +3102,12 @@ var challengeCompletionMenu = () => {
                 columnDefinitions: ["20*", "15*", "auto"],
                 children: [
                     ui.createLatexLabel({
-                        text: Utils.getMath("\\text{Goal: }" + systems[activeSystemId].goal + "\\rho"),
+                        text: Utils.getMath("\\text{Goal: }" + systems[activeSystemId].goal + " \\rho"),
                         row:0,
                         column:0,
                     }),
                     ui.createLatexLabel({
-                        text: () => Utils.getMath("\\text{Current: }" + systems[activeSystemId].maxRho + "\\rho"),
+                        text: () => Utils.getMath("\\text{Current: }" + systems[activeSystemId].maxRho + " \\rho"),
                         row:1,
                         column:0,
                     }),
