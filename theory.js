@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.84-test-sped-up";
+var version = "1.6.85-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2903,19 +2903,24 @@ var cheatConfirm = (text, action) => {
     });
     menu.show();
 };
-var cheatSpeedSlider = ui.createSlider({
-    value: Math.log10(cheatSpeed),
-    minimum: 0,
-    maximum: 3,
-    onValueChanged: () => {
-        cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
-    }
-});
-var cheatReleaseToggle = ui.createSwitch({
-    isToggled: cheatScaleRelease,
-    onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
-});
+// Fresh controls on every open: a view keeps its parent after the popup
+// closes, so re-adding cached controls throws "This view already has a
+// parent" on reopen. Globals track the latest instances for load sync.
+var cheatSpeedSlider = null;
+var cheatReleaseToggle = null;
 var createCheatMenu = () => {
+    cheatSpeedSlider = ui.createSlider({
+        value: Math.log10(cheatSpeed),
+        minimum: 0,
+        maximum: 3,
+        onValueChanged: () => {
+            cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
+        }
+    });
+    cheatReleaseToggle = ui.createSwitch({
+        isToggled: cheatScaleRelease,
+        onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
+    });
     let speedButtons = [1, 10, 100, 1000].map((speed, i) => ui.createButton({
         column: i, text: speed + "x",
         onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
