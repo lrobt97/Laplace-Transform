@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.87-test-sped-up";
+var version = "1.6.88-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2846,7 +2846,7 @@ var cheatApplyBreakpoint = (bp) => {
     systems[5].updateGoal();
     systems[7].updateGoal();
     systems[0].currency = bp.rhoDex > 0 ? BigNumber.TEN.pow(bp.rhoDex) : BigNumber.ZERO;
-    systems[0].laplaceCurrency = BigNumber.TEN.pow(bp.lambdaDex !== undefined ? bp.lambdaDex : Math.max(0, bp.rhoDex));
+    systems[0].laplaceCurrency = bp.lambdaDex !== undefined ? BigNumber.TEN.pow(bp.lambdaDex) : BigNumber.ZERO;
     systems[0].t = bp.cleared >= 1 ? BigNumber.TEN.pow(20) : BigNumber.ZERO;
     cheatRefresh();
 };
