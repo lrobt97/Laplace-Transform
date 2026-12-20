@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.86-test-sped-up";
+var version = "1.6.87-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2839,7 +2839,7 @@ var cheatApplyBreakpoint = (bp) => {
     lambdaBase.level = bp.rhoDex >= 60 ? 2 : 0;
     challengeUnlock.level = bp.rhoDex >= 60 ? 1 : 0;
     laplaceTransformUnlock.level = bp.rhoDex >= 20 ? 1 : 0;
-    if (resonanceCapUpgrade) resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0;
+    if (resonanceCapUpgrade) { resonanceCapUpgrade.maxLevel = Math.max(resonanceCapUpgrade.level, bp.conv >= 10 ? 7 : 4); resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0; }
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = bp.cleared >= 6 ? 5 : 0;
     if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = 0;
     for (let i = 1; i <= 7; i++) systems[i].isUnlocked = i <= bp.cleared + 1;
