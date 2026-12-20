@@ -9,7 +9,7 @@ var id = "LT";
 var name = "Laplace Transforms";
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.92-test-sped-up";
+var version = "1.6.93-test-sped-up";
 var currency;
 
 // ===== State =====
@@ -83,7 +83,7 @@ const a7LambdaPerLevel = 0.03;
 const a7LambdaCoupling = 0.00105;
 const a7LambdaMax = a7LambdaBase * Math.pow(10, a7LambdaCoupling * psiMaxDex);
 const a7MaxLnQT = a7DecaySeconds * Math.log(a7LambdaMax);
-const a7CeilingDex = 32.4;
+const a7CeilingDex = 32.2;
 var getPsiDex = (tauDex) => a7Completions > 0 ? psiMaxDex * Math.min(1, Math.max(0, tauDex - psiStartTauDex) / psiTauSpanDex) : 0;
 var getADexForTiers = (n) => a7CeilingDex * (1 - Math.exp(-12.88 * (Math.sqrt(Math.max(0, n) + 4) - 2) / a7CeilingDex));
 var getADex = () => getADexForTiers(a7Completions);
@@ -1852,8 +1852,8 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Psi$, an additional publication multiplier with $\\log_{10} \\Psi = 590 \\cdot \\max(0, \\log_{10} \\tau - 315) / 285$, and $A$, which pays instantly on hand-in: $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2) / 32.4})$ where $n$ is tiers handed in. $\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$.`,
-                `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/900}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 20. Multiple tiers can be completed in one run and handed in together; $A$ has a soft ceiling of $10^{32.4}$, so each further tier pays less than the one before.`,
+                `Unlock $\\Psi$, an additional publication multiplier with $\\log_{10} \\Psi = 590 \\cdot \\max(0, \\log_{10} \\tau - 315) / 285$, and $A$, which pays instantly on hand-in: $\\log_{10} A = 32.2 (1 - e^{-12.88 (\\sqrt{n+4} - 2) / 32.2})$ where $n$ is tiers handed in. $\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$.`,
+                `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/900}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 20. Multiple tiers can be completed in one run and handed in together; $A$ has a soft ceiling of $10^{32.2}$, so each further tier pays less than the one before.`,
                 `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$.`,
             ];
         }
@@ -2611,7 +2611,7 @@ var tauInfoMenu = ui.createPopup({
             uiCard([
             ]),
             uiCard([
-                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.2 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.2})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
             ]),
         ])
     })
@@ -2760,7 +2760,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_{t} \\omega_{s}$.",
     4: "$\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$ (t-domain).",
     5: "$\\alpha \\rightarrow \\alpha - 0.1$ per completion, min $-1$. Ten completions.\n$\\dot{\\Lambda} \\times 2$ per completion.\n$R_{\\text{floor}}$: $+15\\%\\,R_{\\max}$ per layer, layers 1-6; $+2.5\\%$ per layer, layers 7-10.\nTenth: resonance cap limit $+3$ levels.\nGoal: $+5$ OoM per layer, further $+5$ on layers 7-10.",
-    7: "Goal $10^{60+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.4(1 - e^{-12.88(\\sqrt{n+4}-2)/32.4})$",
+    7: "Goal $10^{60+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.2(1 - e^{-12.88(\\sqrt{n+4}-2)/32.2})$",
 };
 
 var createNotesMenu = () => ui.createPopup({
