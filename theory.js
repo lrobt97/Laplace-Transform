@@ -24,7 +24,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (tauDex - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.90-test-sped-up";
+var version = "1.6.91-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -130,9 +130,11 @@ var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
 // ceiling of 32.4 OoM, so bulk farming stays allowed but A can
 // never exceed the ceiling. Main-variable costs are the static
 // chained form (see chainedCost in init): slope multiplier
-// 1.0155 past each threshold, then segments steepening by
-// x1.005 per segment. Simulator total: idle 324.7d, maximum
-// effort 265.7d (static_candidates_2026-12-20.md).
+// 1.005 past each threshold until cost e5000 (rho variables),
+// a catch-up segment rejoining the 1.0155 curve at cost e6000,
+// then segments steepening by x1.005 per segment. Whole-game
+// simulator total: idle 259.5d, maximum effort 221.1d
+// (scoped_slope_fix_2026-12-20.md).
 var phiDex = 0; // legacy save compat only
 var lastA7MainDex = 0;
 var a7Completions = 0;
@@ -384,51 +386,75 @@ var init = () => {
             return new CustomCost(this.getCostFunction())
         }
     }
-    // Main-variable costs, static chained form (Candidate 2):
-    // one fixed function of level, same in every run, no save
-    // state. Cost OoM is continuous at every boundary:
-    //   level < thr:        slope = log10(growth) per level
-    //   thr to thr + off:   slope = 1.0155 * log10(growth)
-    //   segment j past that, each seg levels wide:
-    //                       slope = 1.0155 * 1.005^j * log10(growth)
-    // Segment 0 is unsteepened, so steepening effectively starts
-    // one segment in (cost about e8550 for rho variables).
+    // Main-variable costs, static scoped-slope chained form
+    // (Candidate 2 + scoped-slope fix, 2026-12-20): one fixed
+    // function of level, same in every run, no save state and no
+    // rho-dependent switching. Candidate 2 was balanced with the
+    // cost slope multiplier scoped dynamically (1.005 before rho
+    // e5000, 1.0155 after); applying 1.0155 at all rho walled a
+    // fresh run at rho e3200 in whole-game simulation. This static
+    // form scopes by cost level instead. Cost OoM is continuous at
+    // every boundary; slopes are multipliers on log10(growth):
+    //   level < thr:              slope 1
+    //   thr to trans:             slope 1.005 (early game), where
+    //                             trans is the level whose cost
+    //                             reaches transTargetDex (e5000 for
+    //                             rho variables, e1332 for Lambda
+    //                             variables, the calibrated Lambda
+    //                             OoM at rho e5000)
+    //   trans to rejoin:          catch-up slope (~1.044 rho,
+    //                             ~1.05 Lambda), chosen so the cost
+    //                             curve rejoins the balanced
+    //                             1.0155 curve exactly at
+    //                             rejoinDex (e6000 rho, e1596
+    //                             Lambda)
+    //   rejoin to thr + off:      slope 1.0155
+    //   segment j past thr + off: slope 1.0155 * 1.005^j, each
+    //                             seg levels wide (late chain,
+    //                             unchanged from v1.6.90)
     // off/seg are given in OoM of unsteepened cost and converted
     // to levels: rho variables off 5600, seg 500; Lambda
     // variables off 1579, seg 132. Built as right-nested
     // CompositeCost segments so bulk buying stays analytical.
-    // 12 segments cover cost past e14000 (rho) / e3700 (Lambda);
-    // the final segment is open-ended at its slope.
-    var chainedCost = (baseDex, growth, threshold, offOoM, segOoM, firstFree) => {
+    // 12 chain segments cover cost past e14000 (rho) / e3700
+    // (Lambda); the final segment is open-ended at its slope.
+    // Whole-game simulator verification (scoped_slope_fix_
+    // 2026-12-20.md): idle 259.5d, typical 249.6d, maximum
+    // 221.1d, eager 256.1d, casual 432.9d; fixed e5000 start
+    // idle 325.0d / maximum 265.5d, matching Candidate 2.
+    var chainedCost = (baseDex, growth, threshold, offOoM, segOoM, firstFree, transTargetDex, rejoinDex) => {
         let incDex = Math.log10(growth);
         let off = Math.round(offOoM / incDex);
         let seg = Math.max(1, Math.round(segOoM / incDex));
         let segments = 12;
-        // Dex at the start of the chained segments.
-        let dexAt = (level) => baseDex + incDex * Math.min(level, threshold)
-            + 1.0155 * incDex * Math.max(0, Math.min(level, threshold + off) - threshold);
-        let chainDex = dexAt(threshold + off);
-        // Build segments from last to first. Segment j starts at
-        // chainDex plus the accumulated width of earlier segments.
-        let segStartDex = [];
-        let acc = chainDex;
-        for (let j = 0; j < segments; j++) {
-            segStartDex.push(acc);
-            acc += seg * 1.0155 * Math.pow(1.005, j) * incDex;
-        }
-        let cost = new ExponentialCost(BigNumber.TEN.pow(segStartDex[segments - 1]),
+        let threshDex = baseDex + incDex * threshold;
+        let trans = Math.round((transTargetDex - threshDex) / (1.005 * incDex));
+        let rejoin = Math.round((rejoinDex - threshDex) / (1.0155 * incDex));
+        let catchMult = (1.0155 * rejoin - 1.005 * trans) / (rejoin - trans);
+        // Cost OoM at x levels past the threshold.
+        let dexPast = (x) => {
+            if (x <= trans) return threshDex + incDex * 1.005 * x;
+            if (x <= rejoin) return threshDex + incDex * (1.005 * trans + catchMult * (x - trans));
+            if (x <= off) return threshDex + incDex * 1.0155 * x;
+            let u = x - off;
+            let nseg = Math.floor(u / seg);
+            let rem = u % seg;
+            let f = Math.pow(1.005, nseg);
+            return threshDex + incDex * 1.0155 * (off + seg * (f - 1) / 0.005 + rem * f);
+        };
+        let segCost = (startX, width, mult, rest) => new CompositeCost(width,
+            new ExponentialCost(BigNumber.TEN.pow(dexPast(startX)),
+                Math.log2(Math.pow(growth, mult))),
+            rest);
+        // Chain segments, built last to first; final is open-ended.
+        let cost = new ExponentialCost(BigNumber.TEN.pow(dexPast(off + (segments - 1) * seg)),
             Math.log2(Math.pow(growth, 1.0155 * Math.pow(1.005, segments - 1))));
-        for (let j = segments - 2; j >= 0; j--) {
-            cost = new CompositeCost(seg,
-                new ExponentialCost(BigNumber.TEN.pow(segStartDex[j]),
-                    Math.log2(Math.pow(growth, 1.0155 * Math.pow(1.005, j)))),
-                cost);
-        }
-        // Unsteepened stretch past the threshold.
-        cost = new CompositeCost(off,
-            new ExponentialCost(BigNumber.TEN.pow(dexAt(threshold)),
-                Math.log2(Math.pow(growth, 1.0155))),
-            cost);
+        for (let j = segments - 2; j >= 0; j--)
+            cost = segCost(off + j * seg, seg, 1.0155 * Math.pow(1.005, j), cost);
+        // 1.0155 stretch, catch-up stretch, early 1.005 stretch.
+        cost = segCost(rejoin, off - rejoin, 1.0155, cost);
+        cost = segCost(trans, rejoin - trans, catchMult, cost);
+        cost = segCost(0, trans, 1.005, cost);
         if (firstFree) {
             // Level 0 free; levels 1..threshold follow the plain
             // exponential from baseDex (c2s: base e5, growth 3,
@@ -443,8 +469,8 @@ var init = () => {
             new ExponentialCost(BigNumber.TEN.pow(baseDex), Math.log2(growth)),
             cost);
     };
-    var rhoCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 5600, 500, false);
-    var lambdaCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 1579, 132, false);
+    var rhoCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 5600, 500, false, 5000, 6000);
+    var lambdaCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 1579, 132, false, 1332, 1596);
     // Defines systems used within the theory including main equation and challenges
     // Abstract Class
     class System {
@@ -2173,7 +2199,7 @@ var init = () => {
                 internalId: 6,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
-                costModel: chainedCost(5, 3, 1100, 1579, 132, true),
+                costModel: chainedCost(5, 3, 1100, 1579, 132, true, 1332, 1596),
                 laplaceUpgrade: true
             }
 
