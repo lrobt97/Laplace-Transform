@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.85-test-sped-up";
+var version = "1.6.86-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2111,6 +2111,7 @@ var init = () => {
             this.currency = BigNumber.ONE;
             this.laplaceCurrency = BigNumber.ZERO;
             this.maxRho = BigNumber.ONE;
+            this.pendingCompletions = 0;
             this.updateGoal();
         }
     }
@@ -2604,7 +2605,16 @@ var setInternalState = (state) => {
             // computed its goal without the handed-in tiers. Recompute it
             // now, otherwise the stale low goal banks a spurious tier and
             // wipes the run on the first tick after load.
-            if(systems[7]) systems[7].updateGoal();
+            if(systems[7]) {
+                // Clamp legacy pending tiers to what maxRho could
+                // actually have banked: tier k needs goal
+                // e(60+20(n+k-1)) reached.
+                let maxDex = systems[7].maxRho.log10().toNumber();
+                let maxPending = Math.max(0, Math.floor((maxDex - 60) / 20) - a7Completions + 1);
+                if(systems[7].pendingCompletions > maxPending)
+                    systems[7].pendingCompletions = maxPending;
+                systems[7].updateGoal();
+            }
         }
         if('aDexReleased' in values) {
             let released = parseFloat(values.aDexReleased);
