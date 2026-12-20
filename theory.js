@@ -16,13 +16,15 @@ var name = "Laplace Transforms";
 // n = tiers handed in. Main costs use the static chained form
 // in init (chainedCost).
 const piCapDex = 900;
+// No tau cap in code: tau may grow past e600, but Psi saturates
+// at tau e600 (rho e10000) and Pi is capped, so nothing feeds back.
 var getTauDex = (rhoDex) => rhoDex <= 5000 ? 0.05 * rhoDex
-    : Math.min(600, 250 + 0.07 * (rhoDex - 5000));
+    : 250 + 0.07 * (rhoDex - 5000);
 var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
-    : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
+    : 5000 + (tauDex - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.89-test-sped-up";
+var version = "1.6.90-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2766,7 +2768,6 @@ var tauInfoMenu = ui.createPopup({
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiRewardNoteLabel("$\\tau \\leq 10^{600}$."),
             ]),
             uiCard([
                 ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
