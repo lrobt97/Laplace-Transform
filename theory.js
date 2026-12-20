@@ -22,7 +22,7 @@ var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
     : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.88-test-sped-up";
+var version = "1.6.89-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -2697,11 +2697,10 @@ var resonanceMenu = ui.createPopup({
     content: uiMenuStack([
         uiHeading("Resonance"),
         uiCard([
-            uiRewardNoteLabel("Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^{R}$."),
-            uiRewardNoteLabel("In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays."),
-            uiRewardNoteLabel("$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later."),
-            uiRewardNoteLabel("Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$, where Convolution completions raise $R_{\\text{floor}}$ by $15\\%$ of $R_{\\max}$ per layer for the first six layers, then $2.5\\%$ per layer to $100\\%$. The excess above the floor halves every $\\ln 2/\\gamma$ seconds, so between rhythm presses it keeps a factor $e^{-\\gamma\\pi/\\omega}$. Each damping level multiplies $\\gamma$ by 0.95."),
-            uiRewardNoteLabel("It is recommended to complete a Convolution approximately every time $\\log_{10}\\rho$ rises by 300, rather than grinding layers early or leaving them late."),
+            uiRewardNoteLabel("$\\Delta R = \\frac{R_{\\max}}{5}\\cos\\theta$, firing sets $\\theta = \\pi$."),
+            uiRewardNoteLabel("$\\dot{\\rho} \\times e^{R}$ (t-domain), $\\dot{\\Lambda} \\times e^{R/2}$ (s-domain)."),
+            uiRewardNoteLabel("$R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}})e^{-\\gamma t}$, $\\gamma \\times 0.95$ per damping level."),
+            uiRewardNoteLabel("$R \\leq R_{\\max}$."),
         ])
     ])
 });
@@ -2767,7 +2766,7 @@ var tauInfoMenu = ui.createPopup({
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiRewardNoteLabel("So the first $10^{5000}$ of $\\rho$ is worth $10^{250}$ of $\\tau$, and the final $10^{5000}$ another $10^{350}$, capping $\\tau$ at $10^{600}$."),
+                uiRewardNoteLabel("$\\tau \\leq 10^{600}$."),
             ]),
             uiCard([
                 ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
@@ -2998,12 +2997,12 @@ var assignmentNotes = {
 
 
 var rewardNotes = {
-    1: "Completing this unlocked automation: the Laplace Transform can be applied and inverted based on a timer. Each first completion of an assignment also adds 100 to the base of $\\lambda$, so finishing more assignments makes $\\lambda$ grow faster.",
-    2: "The reward increases the exponent on $\\dot{t}$, so time itself flows faster in the t-domain. Formula: exponent $= 1 + 0.01 \\cdot \\text{level}$.",
-    3: "$\\Omega = \\omega_{t} \\cdot \\omega_{s}$. Allows a common multiplier across both domains to smooth progression.",
-    4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.",
-    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty; goals rise by 5 OoM per layer, with a further 5 OoM on layers 7-10. The reward doubles $\\Lambda$ production, and raises the floor of $R$: 15\\% of $R_{\\max}$ per layer for the first six layers, then 2.5\\% per layer to 100\\%. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/900}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain ($\\lambda = 1 + 0.03 \\cdot \\text{level}$, cap 30); after the first hand-in $\\lambda$ also gains $1.9 (10^{0.00105 \\log_{10} \\Psi} - 1)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 20, and multiple tiers can be completed in one run and handed in together. The reward is $\\Psi$ with $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, together with $A$ paying instantly on hand-in, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$: a square root inside a soft ceiling of $10^{32.4}$, so bulk completions are allowed but each further tier pays less. $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{900})$.",
+    1: "Automation: $\\mathcal{L}$, $\\mathcal{L}^{-1}$ on timers.\n$\\lambda_{\\text{base}} += 100$ on the first completion of every assignment.",
+    2: "$\\dot{t}$ exponent $= 1 + 0.01 \\cdot \\text{level}$.",
+    3: "$\\Omega = \\omega_{t} \\omega_{s}$.",
+    4: "$\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$ (t-domain).",
+    5: "$\\alpha \\rightarrow \\alpha - 0.1$ per completion, min $-1$. Ten completions.\n$\\dot{\\Lambda} \\times 2$ per completion.\n$R_{\\text{floor}}$: $+15\\%\\,R_{\\max}$ per layer, layers 1-6; $+2.5\\%$ per layer, layers 7-10.\nTenth: resonance cap limit $+3$ levels.\nGoal: $+5$ OoM per layer, further $+5$ on layers 7-10.",
+    7: "Goal $10^{60+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.4(1 - e^{-12.88(\\sqrt{n+4}-2)/32.4})$",
 };
 
 var createNotesMenu = () => ui.createPopup({
