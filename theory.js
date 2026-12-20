@@ -7,22 +7,22 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 
 var id = "LT";
 var name = "Laplace Transforms";
-// Tau: log10(tau) = 0.05r (r <= 8000), then 400 + 0.1(r - 8000),
-// capping at e600 tau at rho e10000. Pi hard-capped:
-// Pi = Psi * A * min(tau^3/2, 10^900),
-// Psi = (max(1, tau / 10^300))^0.595 (revealed after first A7
-// completion; Psi = 1 until tau passes the hard-cap point, so
-// there is no publication-multiplier jump on A7 unlock),
-// A = 10^n, n = A7 tiers handed in (max 400), released
-// gradually (see below).
+// Candidate 2 (2026-12-20, local only, unpushed): tau slope
+// 0.05 to rho e5000, then 250 + 0.07(r - 5000), capping at
+// e600 tau at rho e10000. Pi = Psi * A * min(tau^3/2, 10^900),
+// Psi OoM = 590 * max(0, tauOoM - 315) / 285 after the first
+// Assignment 7 hand-in, and A pays instantly on hand-in with
+// log10 A = 32.4 * (1 - exp(-12.88 * (sqrt(n + 4) - 2) / 32.4)),
+// n = tiers handed in. Main costs use the static chained form
+// in init (chainedCost).
 const piCapDex = 900;
-var getTauDex = (rhoDex) => rhoDex <= 8000 ? 0.05 * rhoDex
-    : Math.min(600, 400 + 0.1 * (rhoDex - 8000));
-var getRhoDexFromTauDex = (tauDex) => tauDex <= 400 ? tauDex / 0.05
-    : 8000 + (Math.min(tauDex, 600) - 400) / 0.1;
+var getTauDex = (rhoDex) => rhoDex <= 5000 ? 0.05 * rhoDex
+    : Math.min(600, 250 + 0.07 * (rhoDex - 5000));
+var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
+    : 5000 + (Math.min(tauDex, 600) - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.82-test-sped-up";
+var version = "1.6.84-test-sped-up";
 var currency;
 
 // ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
@@ -103,9 +103,14 @@ var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.
 // Impulse swing scales with the cap, so R caps in a similar number of
 // well-timed presses at any cap level.
 var getResonanceSwing = () => getResonanceCap() / 5;
-// Each Convolution completion keeps 10% of R_cap as a floor, so idle
-// publications retain resonance; at alpha = -1 R sits at cap.
-var getResonanceFloor = () => isChallengeCleared[5] ? getResonanceCap() * Math.min(1, getConvolutionCompletions() / 10) : 0;
+// Resonance floor schedule: 15% of R_cap per Convolution layer
+// for layers 1-6 (90% at layer 6), then +2.5% for layers 7-10,
+// reaching 100% at alpha = -1.
+var getResonanceFloorFraction = () => {
+    let conv = getConvolutionCompletions();
+    return Math.min(1, conv <= 6 ? 0.15 * conv : 0.9 + 0.025 * (conv - 6));
+};
+var getResonanceFloor = () => isChallengeCleared[5] ? getResonanceCap() * getResonanceFloorFraction() : 0;
 var fireResonanceImpulse = () => {
     if (!isChallengeCleared[5] || activeSystemId != 0) return;
     resonanceAmplitude = Math.max(getResonanceFloor(), Math.min(getResonanceCap(),
@@ -113,60 +118,55 @@ var fireResonanceImpulse = () => {
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-// Assignment 7 endgame: Pi = Psi * A * min(tau^3/2, 10^900).
-// Psi = (max(1, tau / 10^300))^0.595 is an additional publication
-// multiplier based on the distance of tau past the hard-cap
-// point (tau dex 300, rho e6000): Psi = 1 at A7 unlock, so
-// handing in the first tiers gives no instant jump, and it
-// carries 178.5 dex at e10000. A = 10^n (n handed-in tiers,
-// max 400) is a flat multiplier carrying 400 dex. A is released
-// gradually: one 20-tier chunk (20 dex) integrates over 15.7
-// days, so bulk hand-ins bank tiers immediately but cannot
-// front-run the year. Hand-in chunk gates (main rho dex) space
-// the 20 runs; excess pending tiers stay banked for the next
-// run. Main-variable cost growth also rises by 0.5% (in dex
-// per level) past the levels reached around rho e2400 (see
-// piecewiseCost in init), stretching the pre-A7 burst; simmed
-// total ~413 days (combined_distance_cap_cost_sim.py).
+// Assignment 7 endgame (Candidate 2): Pi = Psi * A *
+// min(tau^3/2, 10^900). Psi OoM = 590 * max(0, tauOoM - 315)
+// / 285, revealed after the first hand-in (Psi = 1 until tau
+// passes e315, rho about e5929, so no jump on unlock), carrying
+// 590 OoM at tau e600. A pays instantly on hand-in, no gradual
+// release and no chunk gates: log10 A = 32.4 * (1 - exp(-12.88
+// * (sqrt(n + 4) - 2) / 32.4)), a square root inside a soft
+// ceiling of 32.4 OoM, so bulk farming stays allowed but A can
+// never exceed the ceiling. Main-variable costs are the static
+// chained form (see chainedCost in init): slope multiplier
+// 1.0155 past each threshold, then segments steepening by
+// x1.005 per segment. Simulator total: idle 324.7d, maximum
+// effort 265.7d (static_candidates_2026-12-20.md).
 var phiDex = 0; // legacy save compat only
 var lastA7MainDex = 0;
 var a7Completions = 0;
-var aDexReleased = 0;
-const a7TierDex = 1; // A = 10^n
-const a7ReleaseDexPerSec = 20 * a7TierDex / (15.7 * 86400);
-const a7ChunkGates = [5526,5720,5914,6108,6303,6497,6691,6885,7079,7273,7515,7788,8061,8334,8607,8880,9153,9426,9699];
+var aDexReleased = 0; // legacy save compat only; A is instant now
 // ---- CHEAT MENU (test branch only; never merge to assignments-5-7) ----
 // Main-game speed multiplier, adjustable 1-1000 in the cheat menu.
 // Assignments always run in real time; resonance phase/decay and the
-// Laplace automation timer also stay real-time (see tick). A-release
-// optionally scales with speed while in the main game so the endgame
-// can be tested without waiting real days.
+// Laplace automation timer also stay real-time (see tick). The
+// A-release toggle is retained for save compatibility; A pays
+// instantly now, so it no longer changes anything.
 var cheatSpeed = 1000;
 var cheatScaleRelease = true;
 var cheatSlots = [null, null, null]; // custom save slots (JSON strings)
 // A7 q_t multiplier decays every tick: q_t^* = lambda^{exp(-t/T)},
-// T = 5400s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
-// by T ln(lambda_max) and rho in A7 can never reach the main game's
-// e5000 unlock, let alone e10000 (see a7_decay_sim.py).
-// Lambda boost 0.01 log10(1+Psi) only (user choice 2026-12-17,
-// reverting the 0.004n per-tier term): distance-Psi gives no
-// boost until rho e6000, so mid-game gated runs sim at
-// 61-90 min. Psi dex maxes at 0.595*(600-300) = 178.5, so
-// lambda <= 1.30 + 1.785 ~ 3.09 and A7 rho stays far below
-// the e5000 main unlock.
-const a7DecaySeconds = 5400;
-const a7LambdaK = 0.01;
-const a7MaxLnQT = a7DecaySeconds * Math.log(1.30 + a7LambdaK * 178.501);
-var getPsiDex = (tauDex) => a7Completions > 0 ? 0.595 * Math.max(0, tauDex - 300) : 0;
-var getATargetDex = () => Math.min(a7Completions, 400) * a7TierDex;
-var getADex = () => Math.min(aDexReleased, getATargetDex());
-var getA7AllowedTiers = () => {
-    let allowed = 20;
-    for (let gate of a7ChunkGates) {
-        if (getMainRhoDex() >= gate) allowed += 20; else break;
-    }
-    return Math.min(allowed, 400);
-};
+// T = 900s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
+// by T ln(lambda_max). Lambda = 1 + 0.03 * level (cap 30, base
+// 1.9) plus the Psi boost 1.9 * (10^(0.00105 * Psi OoM) - 1), so
+// lambda_max = 1.9 * 10^(0.00105 * 590) = 7.91 at Psi 590 OoM.
+// Ceiling invariant: T * log10(lambda_max) = 808 OoM, about 4192
+// OoM below the rho e5000 unlock before c1c2 terms, so A7 rho can
+// never approach the main game. Psi is hidden until the first
+// hand-in, matching the simulator.
+const a7DecaySeconds = 900;
+const a7LambdaBase = 1.9;
+const a7LambdaPerLevel = 0.03;
+const a7LambdaCoupling = 0.00105;
+const a7LambdaMax = a7LambdaBase * Math.pow(10, a7LambdaCoupling * 590);
+const a7MaxLnQT = a7DecaySeconds * Math.log(a7LambdaMax);
+const a7CeilingDex = 32.4;
+var getPsiDex = (tauDex) => a7Completions > 0 ? 590 * Math.min(1, Math.max(0, tauDex - 315) / 285) : 0;
+var getADexForTiers = (n) => a7CeilingDex * (1 - Math.exp(-12.88 * (Math.sqrt(Math.max(0, n) + 4) - 2) / a7CeilingDex));
+var getADex = () => getADexForTiers(a7Completions);
+var getATargetDex = () => getADex(); // legacy name; A is instant
+var getA7LambdaBoost = () => a7Completions > 0
+    ? a7LambdaBase * (Math.pow(10, a7LambdaCoupling * getPsiDex(getTauDex(getMainRhoDex()))) - 1)
+    : 0;
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1;
 
@@ -382,19 +382,67 @@ var init = () => {
             return new CustomCost(this.getCostFunction())
         }
     }
-    // Main-variable costs: exponential with growth `growth` per
-    // level up to `threshold` (the level reached around rho
-    // e2400), then cost-growth dex per level rises by 0.5%
-    // (growth^1.005 per level) beyond it. This stretches the
-    // pre-A7 main-game burst without touching early game.
-    // cost dex = baseDex + log10(growth) * min(level, threshold)
-    //          + 1.005 * log10(growth) * max(0, level - threshold)
-    var piecewiseCost = (baseDex, growth, threshold) => new CompositeCost(
-        threshold,
-        new ExponentialCost(BigNumber.TEN.pow(baseDex), Math.log2(growth)),
-        new ExponentialCost(
-            BigNumber.TEN.pow(baseDex + threshold * Math.log10(growth)),
-            Math.log2(Math.pow(growth, 1.005))));
+    // Main-variable costs, static chained form (Candidate 2):
+    // one fixed function of level, same in every run, no save
+    // state. Cost OoM is continuous at every boundary:
+    //   level < thr:        slope = log10(growth) per level
+    //   thr to thr + off:   slope = 1.0155 * log10(growth)
+    //   segment j past that, each seg levels wide:
+    //                       slope = 1.0155 * 1.005^j * log10(growth)
+    // Segment 0 is unsteepened, so steepening effectively starts
+    // one segment in (cost about e8550 for rho variables).
+    // off/seg are given in OoM of unsteepened cost and converted
+    // to levels: rho variables off 5600, seg 500; Lambda
+    // variables off 1579, seg 132. Built as right-nested
+    // CompositeCost segments so bulk buying stays analytical.
+    // 12 segments cover cost past e14000 (rho) / e3700 (Lambda);
+    // the final segment is open-ended at its slope.
+    var chainedCost = (baseDex, growth, threshold, offOoM, segOoM, firstFree) => {
+        let incDex = Math.log10(growth);
+        let off = Math.round(offOoM / incDex);
+        let seg = Math.max(1, Math.round(segOoM / incDex));
+        let segments = 12;
+        // Dex at the start of the chained segments.
+        let dexAt = (level) => baseDex + incDex * Math.min(level, threshold)
+            + 1.0155 * incDex * Math.max(0, Math.min(level, threshold + off) - threshold);
+        let chainDex = dexAt(threshold + off);
+        // Build segments from last to first. Segment j starts at
+        // chainDex plus the accumulated width of earlier segments.
+        let segStartDex = [];
+        let acc = chainDex;
+        for (let j = 0; j < segments; j++) {
+            segStartDex.push(acc);
+            acc += seg * 1.0155 * Math.pow(1.005, j) * incDex;
+        }
+        let cost = new ExponentialCost(BigNumber.TEN.pow(segStartDex[segments - 1]),
+            Math.log2(Math.pow(growth, 1.0155 * Math.pow(1.005, segments - 1))));
+        for (let j = segments - 2; j >= 0; j--) {
+            cost = new CompositeCost(seg,
+                new ExponentialCost(BigNumber.TEN.pow(segStartDex[j]),
+                    Math.log2(Math.pow(growth, 1.0155 * Math.pow(1.005, j)))),
+                cost);
+        }
+        // Unsteepened stretch past the threshold.
+        cost = new CompositeCost(off,
+            new ExponentialCost(BigNumber.TEN.pow(dexAt(threshold)),
+                Math.log2(Math.pow(growth, 1.0155))),
+            cost);
+        if (firstFree) {
+            // Level 0 free; levels 1..threshold follow the plain
+            // exponential from baseDex (c2s: base e5, growth 3,
+            // threshold 1100, so level 1101 costs e(5+1100*log10 3)).
+            // CompositeCost counts levels in the first branch, so
+            // threshold + 1 levels (0..threshold) go there.
+            return new CompositeCost(threshold + 1,
+                new FirstFreeCost(new ExponentialCost(BigNumber.TEN.pow(baseDex), Math.log2(growth))),
+                cost);
+        }
+        return new CompositeCost(threshold,
+            new ExponentialCost(BigNumber.TEN.pow(baseDex), Math.log2(growth)),
+            cost);
+    };
+    var rhoCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 5600, 500, false);
+    var lambdaCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 1579, 132, false);
     // Defines systems used within the theory including main equation and challenges
     // Abstract Class
     class System {
@@ -1384,15 +1432,13 @@ var init = () => {
             }
         }
 
-        // Repeatable with a fixed goal: each completion decreases the
-        // banked alpha by 0.1 (minimum -1), which makes q_t grow slower.
-        // Rho production takes a Pi^0.008 multiplier, and repeat n
-        // unlocks at main rho e(3000 + round(2800n/9)), so each
-        // completion needs more main-game progress and the tenth
-        // requires rho e5800. Goal rises 0.5 dex per completion.
+        // Repeatable: each completion decreases the banked alpha
+        // by 0.1 (minimum -1), which makes q_t grow slower. Goal
+        // for layer L is e(25 + 5(L - 1)), plus 5 OoM on layers
+        // 7-10 (Candidate 2), so layer 10's goal is e75.
         updateGoal() {
             let completions = getConvolutionCompletions();
-            this.goal = BigNumber.TEN.pow(completions >= 9 ? 70 : 25 + 5 * completions); // tenth goal ~94 min at its e7600 gate
+            this.goal = BigNumber.TEN.pow(25 + 5 * completions + (completions >= 6 ? 5 : 0));
         }
 
         unlockRhoDex() {
@@ -1453,7 +1499,7 @@ var init = () => {
                 `Current $\\alpha$ = ${convolutionAlpha.toFixed(1)}: $\\Lambda$ production is multiplied by $2^{${getConvolutionCompletions()}}$.`,
             ];
             if (convolutionAlpha > -1) {
-                rewards.push((getConvolutionCompletions() == 9 ? `Tenth completion also raises the resonance cap upgrade limit by 3 levels. ` : ``) + `Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor by $10\\%$ of $R_{\\max}$` : ``) + `.`);
+                rewards.push((getConvolutionCompletions() == 9 ? `Tenth completion also raises the resonance cap upgrade limit by 3 levels. ` : ``) + `Next completion: $\\alpha$ = ${(convolutionAlpha - 0.1).toFixed(1)}, doubling the $\\Lambda$ multiplier` + (isChallengeCleared[5] ? ` and raising the resonance floor to $${Math.round((getConvolutionCompletions() < 6 ? 15 * (getConvolutionCompletions() + 1) : 90 + 2.5 * (getConvolutionCompletions() - 5)) * 10) / 10}\\%$ of $R_{\\max}$` : ``) + `.`);
             }
             return rewards;
         }
@@ -1852,17 +1898,17 @@ var init = () => {
         getC2(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // Goal dex rises by 4 per tier. Reaching the goal banks
+        // Goal dex rises by 20 per tier. Reaching the goal banks
         // a pending completion without resetting the run, so
         // multiple tiers can be completed in one run. The decaying
         // multiplier bounds rho in a run, so over-banking stalls
         // against the ceiling without a goal-step modifier.
         goalDex() {
-            return 60 + 4 * (a7Completions + this.pendingCompletions);
+            return 60 + 20 * (a7Completions + this.pendingCompletions);
         }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // Multiplicative Laplace transform with a decaying
-        // multiplier: q_t^* = lambda^{exp(-t/T)}, T = 5400s, so
+        // multiplier: q_t^* = lambda^{exp(-t/T)}, T = 900s, so
         // (ln q_t)' = ln(lambda) exp(-t/T) and ln q_t accumulates
         // that integral per whole 1s tick (NOT lambda^t: raising
         // lambda must not apply retroactively to t already
@@ -1877,7 +1923,7 @@ var init = () => {
         // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
         // lowered with rho in the t-domain, lambda is raised with
         // Lambda in the s-domain.
-        getLambda(level) { return 1 + 0.01 * level + a7LambdaK * getPsiDex(getTauDex(getMainRhoDex())); } // + 0.01 log10(1+Psi), Psi hidden until first completion
+        getLambda(level) { return 1 + a7LambdaPerLevel * level + getA7LambdaBoost(); } // base 1.9 at cap 30, plus Psi boost; Psi hidden until first hand-in
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
@@ -1933,7 +1979,7 @@ var init = () => {
             if (this.currency > this.maxRho) this.maxRho = this.currency;
             // Bank pending tiers WITHOUT resetting the run: rho, t,
             // q_t, currencies and upgrades all carry on, the goal
-            // rises by 4 dex per tier, so multiple tiers can be
+            // rises by 20 dex per tier, so multiple tiers can be
             // completed in one run. Handing in (publication) ends
             // the run and converts pending tiers into Psi. The
             // while loop banks several tiers at once if a large
@@ -1954,9 +2000,9 @@ var init = () => {
 
         rewardsList() {
             return [
-                `Unlock $\\Psi = (\\max(1, \\tau/10^{300}))^{0.595}$, an additional publication multiplier that grows only once $\\tau$ passes the hard-cap point, and $A = 10^n$ where $n$ is tiers handed in (max 400): $\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$.`,
-                `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/5400}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 4. Multiple tiers can be completed in one run; $A$ integrates gradually and later chunks are gated by main-game progress.`,
-                `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$ released of $10^{${getATargetDex().toFixed(1)}}$.`,
+                `Unlock $\\Psi$, an additional publication multiplier with $\\log_{10} \\Psi = 590 \\cdot \\max(0, \\log_{10} \\tau - 315) / 285$, and $A$, which pays instantly on hand-in: $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2) / 32.4})$ where $n$ is tiers handed in. $\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$.`,
+                `The per-tick multiplier $q_t^* = \\lambda^{e^{-t/900}}$ decays every tick, so $q_t$ is bounded in a run and cannot be idled indefinitely. Each completion raises the tier $n$ by 1 and the goal exponent by 20. Multiple tiers can be completed in one run and handed in together; $A$ has a soft ceiling of $10^{32.4}$, so each further tier pays less than the one before.`,
+                `Current tier $n = ${a7Completions}$, $A = 10^{${getADex().toFixed(1)}}$.`,
             ];
         }
 
@@ -1968,12 +2014,12 @@ var init = () => {
             theory.primaryEquationHeight = 82;
             let result = "\\begin{matrix}";
             if (!laplaceActive) {
-                result += "q_t^* = \\lambda^{e^{-t/5400}} \\\\";
-                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 0.01 \\log_{10}(1 + \\Psi) \\\\";
+                result += "q_t^* = \\lambda^{e^{-t/900}} \\\\";
+                if (a7Completions > 0) result += "\\lambda = \\lambda_{0} + 1.9 (10^{0.00105 \\log_{10} \\Psi} - 1) \\\\";
                 result += "\\rho = c_{1} c_{2} q_t - C, \\ C = " + this.getSpentC().toString();
             }
             else {
-                result += "q_s^s = \\lambda^{5400/(5400s+1)} \\\\";
+                result += "q_s^s = \\lambda^{900/(900s+1)} \\\\";
                 result += "\\dot{\\Lambda} = 10 c_{1s} c_{2s} q_s";
             }
             result += "\\end{matrix}"
@@ -2083,7 +2129,7 @@ var init = () => {
                 internalId: 4,
                 description: (_) => Utils.getMath("c_{1} = " + this.getC1(this.c1.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{1} = " + this.getC1(this.c1.upgrade.level), "c_{1} = " + this.getC1(this.c1.upgrade.level + amount)),
-                costModel: piecewiseCost(7, 1.8, 9500),
+                costModel: rhoCost(7, 1.8, 9500),
                 laplaceUpgrade: false,
             }
 
@@ -2091,7 +2137,7 @@ var init = () => {
                 internalId: 2,
                 description: (_) => Utils.getMath("c_{2} = 2^{" + this.c2.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_{2} = " + this.getC2(this.c2.upgrade.level), "c_{2} = " + this.getC2(this.c2.upgrade.level + amount)),
-                costModel: piecewiseCost(Math.log10(750), 9, 2500),
+                costModel: rhoCost(Math.log10(750), 9, 2500),
                 laplaceUpgrade: false
             }
 
@@ -2099,7 +2145,7 @@ var init = () => {
                 internalId: 3,
                 description: (_) => Utils.getMath("c_{3} = 2^{" + this.c3.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_{3} = " + this.getC3(this.c3.upgrade.level).toString(), "c_{3} = " + this.getC3(this.c3.upgrade.level + amount).toString()),
-                costModel: piecewiseCost(2, 15, 2000),
+                costModel: rhoCost(2, 15, 2000),
                 laplaceUpgrade: false
             }
 
@@ -2116,7 +2162,7 @@ var init = () => {
                 internalId: 5,
                 description: (_) => Utils.getMath("c_{1s} = e^{" + 0.5 * this.c1s.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("c_{1s} = " + this.getC1S(this.c1s.upgrade.level), "c_{1s} = " + this.getC1S(this.c1s.upgrade.level + amount)),
-                costModel: piecewiseCost(4, 24, 400),
+                costModel: lambdaCost(4, 24, 400),
                 laplaceUpgrade: true,
             }
 
@@ -2124,10 +2170,7 @@ var init = () => {
                 internalId: 6,
                 description: (_) => Utils.getMath("c_{2s} = " + this.getC2S(this.c2s.upgrade.level)),
                 info: (amount) => Utils.getMathTo("c_{2s} = " + this.getC2S(this.c2s.upgrade.level), "c_{2s} = " + this.getC2S(this.c2s.upgrade.level + amount)),
-                costModel: new CompositeCost(1101,
-                    new FirstFreeCost(new ExponentialCost(1e5, Math.log2(3))),
-                    new ExponentialCost(BigNumber.TEN.pow(5 + 1100 * Math.log10(3)),
-                        Math.log2(Math.pow(3, 1.005)))),
+                costModel: chainedCost(5, 3, 1100, 1579, 132, true),
                 laplaceUpgrade: true
             }
 
@@ -2159,14 +2202,14 @@ var init = () => {
                 internalId: 10,
                 description: (_) => Utils.getMath("\\omega_{t} = 2^{" + this.omegaT.upgrade.level + "/10}"),
                 info: (amount) => Utils.getMathTo("\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
-                costModel: piecewiseCost(1400, 16, 850),
+                costModel: rhoCost(1400, 16, 850),
                 laplaceUpgrade: false,
             }
             this.omegaS = {
                 internalId: 11,
                 description: (_) => Utils.getMath("\\omega_{s} = 2^{" + this.omegaS.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level), "\\omega_{s} = " + this.getOmegaS(this.omegaS.upgrade.level + amount)),
-                costModel: piecewiseCost(210, 1e4, 80),
+                costModel: lambdaCost(210, 1e4, 80),
                 laplaceUpgrade: true,
             }
 
@@ -2385,7 +2428,6 @@ var updateAvailability = () => {
  * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
  */
 var tick = (elapsedTime, multiplier) => {
-    if (aDexReleased < getATargetDex()) aDexReleased = Math.min(getATargetDex(), aDexReleased + a7ReleaseDexPerSec * elapsedTime * ((cheatScaleRelease && activeSystemId == 0) ? cheatSpeed : 1));
     systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * cheatSpeed : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production at cheat speed (1-1000x), assignments/resonance/automation real time
     let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
     resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
@@ -2648,7 +2690,7 @@ var resonanceMenu = ui.createPopup({
             uiRewardNoteLabel("Fire impulses in phase ($\\theta$ near 0, $\\cos\\theta$ near 1) to build amplitude $R$. In the t-domain, $\\dot{\\rho}$ is multiplied by $e^{R}$."),
             uiRewardNoteLabel("In the s-domain, $\\dot{\\Lambda}$ is multiplied by $e^{R/2}$, so build $R$ in the t-domain, then transform to cash it in as $\\Lambda$ before it decays."),
             uiRewardNoteLabel("$R$ decays at rate $\\gamma$ and is capped at $R_{\\max}$. Firing out of phase ($\\cos\\theta < 0$) reduces $R$, and firing resets $\\theta$ to $\\pi$, so the next peak is $\\pi/\\omega$ seconds later."),
-            uiRewardNoteLabel("Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$, where each Convolution completion raises $R_{\\text{floor}}$ by $10\\%$ of $R_{\\max}$. The excess above the floor halves every $\\ln 2/\\gamma$ seconds, so between rhythm presses it keeps a factor $e^{-\\gamma\\pi/\\omega}$. Each damping level multiplies $\\gamma$ by 0.95."),
+            uiRewardNoteLabel("Decay: $R(t) = R_{\\text{floor}} + (R_0 - R_{\\text{floor}}) e^{-\\gamma t}$, where Convolution completions raise $R_{\\text{floor}}$ by $15\\%$ of $R_{\\max}$ per layer for the first six layers, then $2.5\\%$ per layer to $100\\%$. The excess above the floor halves every $\\ln 2/\\gamma$ seconds, so between rhythm presses it keeps a factor $e^{-\\gamma\\pi/\\omega}$. Each damping level multiplies $\\gamma$ by 0.95."),
             uiRewardNoteLabel("It is recommended to complete a Convolution approximately every time $\\log_{10}\\rho$ rises by 300, rather than grinding layers early or leaving them late."),
         ])
     ])
@@ -2711,14 +2753,14 @@ var tauInfoMenu = ui.createPopup({
         content: uiMenuStack([
             uiHeading("τ"),
             uiCard([
-                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05 r & r \\leq 8000 \\\\ 400 + 0.1(r - 8000) & r > 8000 \\end{cases}") }),
+                ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05 r & r \\leq 5000 \\\\ 250 + 0.07(r - 5000) & r > 5000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
             uiCard([
-                uiRewardNoteLabel("So the first $10^{8000}$ of $\\rho$ is worth $10^{400}$ of $\\tau$, and the final $10^{2000}$ another $10^{200}$, capping $\\tau$ at $10^{600}$."),
+                uiRewardNoteLabel("So the first $10^{5000}$ of $\\rho$ is worth $10^{250}$ of $\\tau$, and the final $10^{5000}$ another $10^{350}$, capping $\\tau$ at $10^{600}$."),
             ]),
             uiCard([
-                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\Psi = (\\max(1, \\tau/10^{300}))^{0.595}$, $A = 10^n$ integrating gradually ($n = " + a7Completions + "$, $A$ released $10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
             ]),
         ])
     })
@@ -2738,10 +2780,10 @@ var tauInfoButton = ui.createButton({
 
 // ---- Cheat menu (test branch only) ----
 // Preset breakpoints jump the internal state to roughly that stage:
-// cleared flags, Convolution layers, A7 tiers (A fully released),
+// cleared flags, Convolution layers, A7 tiers (A instant),
 // milestones/permanents maxed for the stage, main rho/Lambda set, all
-// system upgrades reset (buy-all from there). Custom slots snapshot
-// the full internal state plus every upgrade level.
+// system upgrades reset (buy-all from there). The menu is one list
+// of 14 breakpoint save-slot buttons; each loads that breakpoint.
 // LIMIT: tau and the publication multiplier are owned by the game,
 // not the theory, so jumping/loading backwards cannot lower them.
 // Publish after a jump to refresh Pi; use a fresh save for a true
@@ -2755,12 +2797,12 @@ var cheatBreakpoints = [
     { name: "Convolution 1 gate (rho e3400)", rhoDex: 3400, cleared: 4, conv: 0, a7: 0 },
     { name: "A6 unlock (Convolution 2 done)", rhoDex: 4000, cleared: 5, conv: 2, a7: 0 },
     { name: "A7 unlock (rho e5000)", rhoDex: 5000, cleared: 6, conv: 5, a7: 0 },
-    { name: "Pi cap (rho e6000, A7 x20)", rhoDex: 6000, cleared: 7, conv: 7, a7: 20 },
-    { name: "Convolution 10 gate (rho e7600)", rhoDex: 7600, cleared: 7, conv: 9, a7: 100 },
-    { name: "rho e8000 (A7 x160)", rhoDex: 8000, cleared: 7, conv: 10, a7: 160 },
-    { name: "rho e9000 (A7 x280)", rhoDex: 9000, cleared: 7, conv: 10, a7: 280 },
-    { name: "Near end (rho e9900, A7 x380)", rhoDex: 9900, cleared: 7, conv: 10, a7: 380 },
-    { name: "End (rho e10000, A7 x400)", rhoDex: 10000, cleared: 7, conv: 10, a7: 400 },
+    { name: "Pi cap (rho e6000, A7 x10)", rhoDex: 6000, cleared: 7, conv: 7, a7: 10 },
+    { name: "Convolution 10 gate (rho e7600)", rhoDex: 7600, cleared: 7, conv: 9, a7: 20 },
+    { name: "rho e8000 (A7 x25)", rhoDex: 8000, cleared: 7, conv: 10, a7: 25 },
+    { name: "rho e9000 (A7 x35)", rhoDex: 9000, cleared: 7, conv: 10, a7: 35 },
+    { name: "Near end (rho e9900, A7 x41)", rhoDex: 9900, cleared: 7, conv: 10, a7: 41 },
+    { name: "End (rho e10000, A7 x42)", rhoDex: 10000, cleared: 7, conv: 10, a7: 42 },
 ];
 var cheatRefresh = () => {
     currency.value = systems[activeSystemId].currency;
@@ -2777,7 +2819,7 @@ var cheatApplyBreakpoint = (bp) => {
     isChallengeCleared = [0, 1, 2, 3, 4, 5, 6].map(i => i < bp.cleared ? 1 : 0);
     convolutionAlpha = -bp.conv / 10;
     a7Completions = bp.a7;
-    aDexReleased = Math.min(bp.a7, 400); // A fully released at breakpoint
+    aDexReleased = getADex(); // legacy field; A is instant
     bestMaxRhoDex = [0, 0, 0, 0, 0, 0, 0, 0];
     resonancePhase = Math.PI;
     resonanceAmplitude = getResonanceFloor();
@@ -2878,19 +2920,6 @@ var createCheatMenu = () => {
         column: i, text: speed + "x",
         onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
     }));
-    let slotRows = [0, 1, 2].map(i => ui.createGrid({
-        columnDefinitions: ["1*", "1*", "1*"],
-        children: [
-            ui.createLatexLabel({ column: 0, text: () => "Slot " + (i + 1) + (cheatSlots[i] ? " (saved)" : " (empty)") }),
-            ui.createButton({ column: 1, text: "Save", onClicked: () => { cheatSlots[i] = cheatSnapshot(); } }),
-            ui.createButton({
-                column: 2, text: "Load",
-                onClicked: () => {
-                    if (cheatSlots[i]) cheatConfirm("Load slot " + (i + 1) + "? Tau and Pi will not go down.", () => cheatLoadSnapshot(cheatSlots[i]));
-                },
-            }),
-        ]
-    }));
     return ui.createPopup({
         isPeekable: true,
         title: "Cheat menu (test branch)",
@@ -2902,17 +2931,15 @@ var createCheatMenu = () => {
                     ui.createLatexLabel({ text: () => "Main-game speed: " + cheatSpeed + "x (assignments real time)" }),
                     cheatSpeedSlider,
                     ui.createGrid({ columnDefinitions: ["1*", "1*", "1*", "1*"], children: speedButtons }),
-                    ui.createLatexLabel({ text: "Scale A-release with speed (main game only)" }),
+                    ui.createLatexLabel({ text: "Scale A-release with speed (legacy; A is instant now)" }),
                     cheatReleaseToggle,
                 ]),
-                uiHeading("Save slots"),
-                uiCard(slotRows),
-                uiHeading("Breakpoints"),
+                uiHeading("Breakpoint save slots"),
                 uiCard([ui.createLatexLabel({
-                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A fully released, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
+                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A pays instantly, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
                 })]),
-                ...cheatBreakpoints.map(bp => uiMenuButton(bp.name,
-                    () => cheatConfirm("Jump to: " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
+                ...cheatBreakpoints.map((bp, i) => uiMenuButton((i + 1) + ". Load: " + bp.name,
+                    () => cheatConfirm("Load breakpoint save " + (i + 1) + ": " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
             ])
         })
     });
@@ -2960,8 +2987,8 @@ var rewardNotes = {
     2: "The reward increases the exponent on $\\dot{t}$, so time itself flows faster in the t-domain. Formula: exponent $= 1 + 0.01 \\cdot \\text{level}$.",
     3: "$\\Omega = \\omega_{t} \\cdot \\omega_{s}$. Allows a common multiplier across both domains to smooth progression.",
     4: "$\\Omega$ gains an exponent that grows with the value of $t$. Formula: $\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$.",
-    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty. The reward doubles $\\Lambda$ production, and raises the floor of $R$ by $10\\%$ of $R_{\\max}$. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
-    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/5400}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain; after the first completion $\\lambda$ also gains $0.01 \\log_{10}(1 + \\Psi)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 4, and multiple tiers can be completed in one run. The reward is $\\Psi = (\\max(1, \\tau/10^{300}))^{0.595}$, an additional publication multiplier that only starts growing once $\\tau$ passes the hard-cap point, together with the flat multiplier $A = 10^n$ ($n$ up to 400): $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{900})$. $A$ integrates gradually over time and later chunks unlock as the main game progresses, so bulk completions bank tiers without skipping ahead.",
+    5: "Repeatable ten times. Each completion lowers $\\alpha$ by 0.1 (to $-1$) which increases the difficulty; goals rise by 5 OoM per layer, with a further 5 OoM on layers 7-10. The reward doubles $\\Lambda$ production, and raises the floor of $R$: 15\\% of $R_{\\max}$ per layer for the first six layers, then 2.5\\% per layer to 100\\%. The tenth completion also raises the resonance cap upgrade limit by 3 levels.\n\nRecommended to push the main game after each completion before attempting the next tier.",
+    7: "Here the multiplicative Laplace transform is used: $q_t^* = \\lambda^{e^{-t/900}}$ and $\\rho = c_{1}c_{2} q_t - C$, where $C$ is the total $\\rho$ spent on upgrades this run. The multiplier decays every tick, so $q_t$ saturates instead of growing forever and a run cannot be idled indefinitely. Lower $s$ in the t-domain and raise $\\lambda$ in the s-domain ($\\lambda = 1 + 0.03 \\cdot \\text{level}$, cap 30); after the first hand-in $\\lambda$ also gains $1.9 (10^{0.00105 \\log_{10} \\Psi} - 1)$. Tiers are unlimited to attempt, each completion raises $n$ by 1 and the goal exponent by 20, and multiple tiers can be completed in one run and handed in together. The reward is $\\Psi$ with $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, together with $A$ paying instantly on hand-in, $\\log_{10} A = 32.4 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.4})$: a square root inside a soft ceiling of $10^{32.4}$, so bulk completions are allowed but each further tier pays less. $\\Pi = \\Psi \\cdot A \\cdot \\min(\\tau^{3}/2, 10^{900})$.",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -3375,11 +3402,11 @@ var challengeCompletionMenu = () => {
                                 if(activeSystemId == 5 && convolutionAlpha > -1) {
                                     convolutionAlpha = Math.max(-1, Math.round((convolutionAlpha - 0.1) * 10) / 10);
                                 }
-                                // Assignment 7 is repeatable: handing in banks pending tiers, raising Psi.
+                                // Assignment 7 is repeatable: handing in banks all
+                                // pending tiers at once; A pays instantly, no gates.
                                 if(activeSystemId == 7) {
-                                    let convertible = Math.max(0, Math.min(systems[7].pendingCompletions, getA7AllowedTiers() - a7Completions));
-                                    a7Completions += convertible;
-                                    systems[7].pendingCompletions -= convertible; // excess stays banked
+                                    a7Completions += systems[7].pendingCompletions;
+                                    systems[7].pendingCompletions = 0;
                                     systems[7].updateGoal();
                                     lastA7MainDex = getMainRhoDex();
                                 }
