@@ -7,73 +7,13 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 
 var id = "LT";
 var name = "Laplace Transforms";
-// Candidate 2 (2026-12-20, local only, unpushed): tau slope
-// 0.05 to rho e5000, then 250 + 0.07(r - 5000), capping at
-// e600 tau at rho e10000. Pi = Psi * A * min(tau^3/2, 10^900),
-// Psi OoM = 590 * max(0, tauOoM - 315) / 285 after the first
-// Assignment 7 hand-in, and A pays instantly on hand-in with
-// log10 A = 32.4 * (1 - exp(-12.88 * (sqrt(n + 4) - 2) / 32.4)),
-// n = tiers handed in. Main costs use the static chained form
-// in init (chainedCost).
-const piCapDex = 900;
-// No tau cap in code: tau may grow past e600, but Psi saturates
-// at tau e600 (rho e10000) and Pi is capped, so nothing feeds back.
-var getTauDex = (rhoDex) => rhoDex <= 5000 ? 0.05 * rhoDex
-    : 250 + 0.07 * (rhoDex - 5000);
-var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
-    : 5000 + (tauDex - 250) / 0.07;
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.91-test-sped-up";
+var version = "1.6.92-test-sped-up";
 var currency;
 
-// ---- Popup UI design helpers (SDK: Frame/Box/Button/Label properties) ----
-var uiAccent = () => Color.fromHex("#D97706"); // amber: readable on light, grey and dark themes
-var uiCard = (children) => ui.createFrame({
-    cornerRadius: 12, hasShadow: false,
-    borderColor: Color.BORDER, backgroundColor: Color.MEDIUM_BACKGROUND,
-    padding: new Thickness(12, 10, 12, 10), margin: new Thickness(0, 4, 0, 4),
-    content: ui.createStackLayout({ spacing: 8, children: children })
-});
-var uiHeading = (text) => ui.createLabel({
-    text: text, fontSize: 15, fontAttributes: FontAttributes.BOLD,
-    textColor: uiAccent(), horizontalTextAlignment: TextAlignment.CENTER,
-    margin: new Thickness(0, 2, 0, 2)
-});
-var uiDivider = () => ui.createBox({
-    heightRequest: 1, color: uiAccent(), opacity: 0.5,
-    margin: new Thickness(8, 4, 8, 4)
-});
-var uiInfo = (text) => ui.createLatexLabel({ text: text, fontSize: 13 });
-var uiPrimaryButton = (text, onClicked) => ui.createButton({
-    text: text, onClicked: onClicked, cornerRadius: 10, borderWidth: 1,
-    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
-    textColor: Color.TEXT, fontSize: 15, heightRequest: 48,
-    margin: new Thickness(0, 4, 0, 4)
-});
-var uiMenuButton = (labelText, onTap) => ui.createFrame({
-    cornerRadius: 10, hasShadow: false, heightRequest: 48,
-    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
-    padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
-    content: ui.createLatexLabel({
-        horizontalTextAlignment: TextAlignment.CENTER,
-        verticalTextAlignment: TextAlignment.CENTER,
-        text: labelText,
-    }),
-    onTouched: (e) => { if (e.type.isReleased()) onTap(); },
-});
+// ===== State =====
 
-var uiNoteLabel = (noteText) => ui.createLabel({
-    text: noteText, fontSize: 15, lineHeight: 1.4,
-    fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
-    textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
-});
-
-var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({ text: noteText, fontSize: 15 });
-
-var uiMenuStack = (children) => ui.createStackLayout({
-    spacing: 6, padding: new Thickness(6, 4, 6, 4), children: children
-});
 var laplaceActive = false;
 var activeSystemId = 0;
 var systems = []
@@ -83,16 +23,30 @@ var tDomainTime = 1;
 var sDomainTime = 1;
 var automationEnabled = false;
 var isChallengeCleared = [0, 0, 0, 0, 0, 0, 0]
-// Assignment 5 (Convolution) is repeatable: each completion decreases the
-// banked alpha by 0.1, to a minimum of -1. The more alpha has decreased,
-// the higher the exponent on Pi in the main system's Lambda equation:
-// exponent = 0.1 + 0.1 * piExponent.level - 0.3 * convolutionAlpha,
-// so a maxed alpha (-1) adds +0.3 to that exponent.
 var convolutionAlpha = 0;
-var bestMaxRhoDex = [0,0,0,0,0,0,0,0]; // best max rho per assignment, for menu display
-// Assignment 6 reward: resonance in the main equation. Firing impulses
-// in phase with the oscillator builds amplitude R (capped, cap raised
-// by a permanent upgrade); rho production is multiplied by e^R.
+var bestMaxRhoDex = [0,0,0,0,0,0,0,0];
+var phiDex = 0; // legacy save compat only
+var lastA7MainDex = 0;
+var a7Completions = 0;
+var aDexReleased = 0; // legacy save compat only; A is instant now
+// Cheat state: test branch only, never merge. Assignments, resonance and
+// automation stay real-time; cheatScaleRelease is save-compat only.
+var cheatSpeed = 1000;
+var cheatScaleRelease = true;
+var cheatSlots = [null, null, null]; // custom save slots (JSON strings)
+
+// ===== Core maths =====
+
+
+// ---- Tau and publication multiplier ----
+const piCapDex = 900;
+// Psi saturates at tau e600 and Pi is capped, so tau past e600 cannot feed back.
+var getTauDex = (rhoDex) => rhoDex <= 5000 ? 0.05 * rhoDex
+    : 250 + 0.07 * (rhoDex - 5000);
+var getRhoDexFromTauDex = (tauDex) => tauDex <= 250 ? tauDex / 0.05
+    : 5000 + (tauDex - 250) / 0.07;
+
+// ---- Resonance ----
 var resonancePhase = Math.PI; // initial phase: cos = -1, swings to peak
 var resonanceAmplitude = 0;
 var resonanceCapUpgrade;
@@ -102,12 +56,8 @@ var resonanceGammaUpgrade;
 var getResonanceOmega = () => 1;
 var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
-// Impulse swing scales with the cap, so R caps in a similar number of
-// well-timed presses at any cap level.
 var getResonanceSwing = () => getResonanceCap() / 5;
-// Resonance floor schedule: 15% of R_cap per Convolution layer
-// for layers 1-6 (90% at layer 6), then +2.5% for layers 7-10,
-// reaching 100% at alpha = -1.
+// Floor: 15% of cap per Convolution layer to layer 6, then +2.5% to 100% at layer 10.
 var getResonanceFloorFraction = () => {
     let conv = getConvolutionCompletions();
     return Math.min(1, conv <= 6 ? 0.15 * conv : 0.9 + 0.025 * (conv - 6));
@@ -120,51 +70,21 @@ var fireResonanceImpulse = () => {
     resonancePhase = Math.PI; // reset to initial phase: find the rhythm
 };
 var getConvolutionCompletions = () => Math.round(-convolutionAlpha * 10);
-// Assignment 7 endgame (Candidate 2): Pi = Psi * A *
-// min(tau^3/2, 10^900). Psi OoM = 590 * max(0, tauOoM - 315)
-// / 285, revealed after the first hand-in (Psi = 1 until tau
-// passes e315, rho about e5929, so no jump on unlock), carrying
-// 590 OoM at tau e600. A pays instantly on hand-in, no gradual
-// release and no chunk gates: log10 A = 32.4 * (1 - exp(-12.88
-// * (sqrt(n + 4) - 2) / 32.4)), a square root inside a soft
-// ceiling of 32.4 OoM, so bulk farming stays allowed but A can
-// never exceed the ceiling. Main-variable costs are the static
-// chained form (see chainedCost in init): slope multiplier
-// 1.005 past each threshold until cost e5000 (rho variables),
-// a catch-up segment rejoining the 1.0155 curve at cost e6000,
-// then segments steepening by x1.005 per segment. Whole-game
-// simulator total: idle 259.5d, maximum effort 221.1d
-// (scoped_slope_fix_2026-12-20.md).
-var phiDex = 0; // legacy save compat only
-var lastA7MainDex = 0;
-var a7Completions = 0;
-var aDexReleased = 0; // legacy save compat only; A is instant now
-// ---- CHEAT MENU (test branch only; never merge to assignments-5-7) ----
-// Main-game speed multiplier, adjustable 1-1000 in the cheat menu.
-// Assignments always run in real time; resonance phase/decay and the
-// Laplace automation timer also stay real-time (see tick). The
-// A-release toggle is retained for save compatibility; A pays
-// instantly now, so it no longer changes anything.
-var cheatSpeed = 1000;
-var cheatScaleRelease = true;
-var cheatSlots = [null, null, null]; // custom save slots (JSON strings)
-// A7 q_t multiplier decays every tick: q_t^* = lambda^{exp(-t/T)},
-// T = 900s, so ln q_t = integral ln(lambda) exp(-t/T) dt is bounded
-// by T ln(lambda_max). Lambda = 1 + 0.03 * level (cap 30, base
-// 1.9) plus the Psi boost 1.9 * (10^(0.00105 * Psi OoM) - 1), so
-// lambda_max = 1.9 * 10^(0.00105 * 590) = 7.91 at Psi 590 OoM.
-// Ceiling invariant: T * log10(lambda_max) = 808 OoM, about 4192
-// OoM below the rho e5000 unlock before c1c2 terms, so A7 rho can
-// never approach the main game. Psi is hidden until the first
-// hand-in, matching the simulator.
+
+// ---- Assignment 7: Psi, A, lambda ----
+// ln q_t <= a7DecaySeconds * ln(a7LambdaMax) = 808 OoM, far below the e5000
+// unlock, so Assignment 7 rho can never approach main rho.
+const psiMaxDex = 590;
+const psiStartTauDex = 315;
+const psiTauSpanDex = 285;
 const a7DecaySeconds = 900;
 const a7LambdaBase = 1.9;
 const a7LambdaPerLevel = 0.03;
 const a7LambdaCoupling = 0.00105;
-const a7LambdaMax = a7LambdaBase * Math.pow(10, a7LambdaCoupling * 590);
+const a7LambdaMax = a7LambdaBase * Math.pow(10, a7LambdaCoupling * psiMaxDex);
 const a7MaxLnQT = a7DecaySeconds * Math.log(a7LambdaMax);
 const a7CeilingDex = 32.4;
-var getPsiDex = (tauDex) => a7Completions > 0 ? 590 * Math.min(1, Math.max(0, tauDex - 315) / 285) : 0;
+var getPsiDex = (tauDex) => a7Completions > 0 ? psiMaxDex * Math.min(1, Math.max(0, tauDex - psiStartTauDex) / psiTauSpanDex) : 0;
 var getADexForTiers = (n) => a7CeilingDex * (1 - Math.exp(-12.88 * (Math.sqrt(Math.max(0, n) + 4) - 2) / a7CeilingDex));
 var getADex = () => getADexForTiers(a7Completions);
 var getATargetDex = () => getADex(); // legacy name; A is instant
@@ -174,6 +94,7 @@ var getA7LambdaBoost = () => a7Completions > 0
 var getMainRhoDex = () => getRhoDexFromTauDex(theory.tau.max(BigNumber.ONE).log10().toNumber());
 var getPiExponent = () => 0.1 + piExponent.level * 0.1;
 
+// ---- Helpers ----
 const parseBigNumBSF = (str) => {
     try {
         return BigNumber.fromBase64String(str);
@@ -183,9 +104,7 @@ const parseBigNumBSF = (str) => {
     }
 };
 
-// Gamma function for x > 0 (Lanczos approximation), needed for
-// q_t = t^(alpha + 1) / Gamma(alpha + 2) in Assignment 5, where
-// alpha decreases from 0 to -1 so x = alpha + 2 ranges over [1, 2].
+// Lanczos approximation; used for Gamma(alpha + 2) with alpha in [-1, 0].
 const gamma = (x) => {
     if (x < 0.5) {
         return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
@@ -204,7 +123,6 @@ const gamma = (x) => {
     return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
 };
 
-// stolen from magnetic fields
 const getTimeString = (time) => {
     let minutes = Math.floor(time / 60);
     let seconds = time - minutes*60;
@@ -238,14 +156,16 @@ const getTimeString = (time) => {
     return timeString;
 };
 
+
+// ===== Systems and upgrades (init) =====
+
 var init = () => {
     currency = theory.createCurrency();
     laplaceCurrency = theory.createCurrency("Λ", "\\Lambda");
 
     getCustomCost = (total) => total + 1; // tau dex; milestones every e20 rho
     
-    /////////////////////
-    // Permanent Upgrades
+    // Permanent upgrades
     theory.createPublicationUpgrade(1, currency, 1e7);
     theory.createBuyAllUpgrade(2, currency, 1e10);
     theory.createAutoBuyerUpgrade(3, currency, 1e15);
@@ -263,7 +183,7 @@ var init = () => {
         resonanceCapUpgrade.getDescription = (_) => "Increase resonance cap by 2 and impulse swing proportionally";
         resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + " \\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
-        resonanceCapUpgrade.maxLevel = 4; // last cost e4800; Convolution 10 raises limit by 3
+        resonanceCapUpgrade.maxLevel = 4;    // Convolution 10 raises this maxLevel by 3 in updateAvailability.
         resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
             new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
         resonanceOmegaUpgrade.getDescription = (_) => "Increase resonance frequency";
@@ -274,7 +194,7 @@ var init = () => {
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
         resonanceGammaUpgrade.getInfo = (_) => Utils.getMath("\\gamma = 0.02 \\cdot 0.95^{" + resonanceGammaUpgrade.level + "}");
         resonanceGammaUpgrade.isAvailable = false;
-        resonanceGammaUpgrade.maxLevel = 5; // costs e3500..e5500; next would be e6000, after Convolution 10 makes decay moot
+        resonanceGammaUpgrade.maxLevel = 5;
         mainFireUpgrade = theory.createSingularUpgrade(8, currency, new FreeCost());
         mainFireUpgrade.description = Utils.getMath("\\text{Fire Impulse}");
         mainFireUpgrade.info = Utils.getMath("\\text{Fire Impulse}");
@@ -283,8 +203,7 @@ var init = () => {
     }
 
     theory.setMilestoneCost(new CustomCost(total => BigNumber.from(getCustomCost(total))));
-    ////////////// ///////
-    // Milestone Upgrades
+    // Milestone upgrades
     {
         c1Exponent = theory.createMilestoneUpgrade(0, 3);
         c1Exponent.getDescription = (_) => Localization.getUpgradeIncCustomExpDesc("c_{1}", 0.05);
@@ -313,7 +232,6 @@ var init = () => {
         challengeUnlock.canBeRefunded = () => false;
     }
 
-    // Takes an upgrade within each system and converts it into a purchasable theory upgrade
     var upgradeFactory = (systemId, upgrade, system) => {
         let temp = theory.createUpgrade(100 * systemId + upgrade.internalId, upgrade.laplaceUpgrade == true ?  laplaceCurrency : currency , upgrade.costModel);
         temp.getDescription = upgrade.description;
@@ -368,7 +286,6 @@ var init = () => {
         return temp;
     }
 
-    // Defines the super exponential cost model
     class SuperExponentialCost{
         constructor(initialCost, firstIncrease, increment) {
             this.initialCost = BigNumber.from(initialCost);
@@ -386,42 +303,11 @@ var init = () => {
             return new CustomCost(this.getCostFunction())
         }
     }
-    // Main-variable costs, static scoped-slope chained form
-    // (Candidate 2 + scoped-slope fix, 2026-12-20): one fixed
-    // function of level, same in every run, no save state and no
-    // rho-dependent switching. Candidate 2 was balanced with the
-    // cost slope multiplier scoped dynamically (1.005 before rho
-    // e5000, 1.0155 after); applying 1.0155 at all rho walled a
-    // fresh run at rho e3200 in whole-game simulation. This static
-    // form scopes by cost level instead. Cost OoM is continuous at
-    // every boundary; slopes are multipliers on log10(growth):
-    //   level < thr:              slope 1
-    //   thr to trans:             slope 1.005 (early game), where
-    //                             trans is the level whose cost
-    //                             reaches transTargetDex (e5000 for
-    //                             rho variables, e1332 for Lambda
-    //                             variables, the calibrated Lambda
-    //                             OoM at rho e5000)
-    //   trans to rejoin:          catch-up slope (~1.044 rho,
-    //                             ~1.05 Lambda), chosen so the cost
-    //                             curve rejoins the balanced
-    //                             1.0155 curve exactly at
-    //                             rejoinDex (e6000 rho, e1596
-    //                             Lambda)
-    //   rejoin to thr + off:      slope 1.0155
-    //   segment j past thr + off: slope 1.0155 * 1.005^j, each
-    //                             seg levels wide (late chain,
-    //                             unchanged from v1.6.90)
-    // off/seg are given in OoM of unsteepened cost and converted
-    // to levels: rho variables off 5600, seg 500; Lambda
-    // variables off 1579, seg 132. Built as right-nested
-    // CompositeCost segments so bulk buying stays analytical.
-    // 12 chain segments cover cost past e14000 (rho) / e3700
-    // (Lambda); the final segment is open-ended at its slope.
-    // Whole-game simulator verification (scoped_slope_fix_
-    // 2026-12-20.md): idle 259.5d, typical 249.6d, maximum
-    // 221.1d, eager 256.1d, casual 432.9d; fixed e5000 start
-    // idle 325.0d / maximum 265.5d, matching Candidate 2.
+    // Static cost curve, continuous at every boundary. Slopes multiply
+    // log10(growth): 1 to threshold, 1.005 to the transition target dex,
+    // a catch-up slope rejoining at the rejoin dex, 1.0155 to the chain
+    // start, then 1.0155 * 1.005^j per segment (final segment open-ended).
+    // Right-nested CompositeCost keeps bulk buying analytical.
     var chainedCost = (baseDex, growth, threshold, offOoM, segOoM, firstFree, transTargetDex, rejoinDex) => {
         let incDex = Math.log10(growth);
         let off = Math.round(offOoM / incDex);
@@ -431,7 +317,6 @@ var init = () => {
         let trans = Math.round((transTargetDex - threshDex) / (1.005 * incDex));
         let rejoin = Math.round((rejoinDex - threshDex) / (1.0155 * incDex));
         let catchMult = (1.0155 * rejoin - 1.005 * trans) / (rejoin - trans);
-        // Cost OoM at x levels past the threshold.
         let dexPast = (x) => {
             if (x <= trans) return threshDex + incDex * 1.005 * x;
             if (x <= rejoin) return threshDex + incDex * (1.005 * trans + catchMult * (x - trans));
@@ -446,21 +331,16 @@ var init = () => {
             new ExponentialCost(BigNumber.TEN.pow(dexPast(startX)),
                 Math.log2(Math.pow(growth, mult))),
             rest);
-        // Chain segments, built last to first; final is open-ended.
         let cost = new ExponentialCost(BigNumber.TEN.pow(dexPast(off + (segments - 1) * seg)),
             Math.log2(Math.pow(growth, 1.0155 * Math.pow(1.005, segments - 1))));
         for (let j = segments - 2; j >= 0; j--)
             cost = segCost(off + j * seg, seg, 1.0155 * Math.pow(1.005, j), cost);
-        // 1.0155 stretch, catch-up stretch, early 1.005 stretch.
         cost = segCost(rejoin, off - rejoin, 1.0155, cost);
         cost = segCost(trans, rejoin - trans, catchMult, cost);
         cost = segCost(0, trans, 1.005, cost);
         if (firstFree) {
-            // Level 0 free; levels 1..threshold follow the plain
-            // exponential from baseDex (c2s: base e5, growth 3,
-            // threshold 1100, so level 1101 costs e(5+1100*log10 3)).
-            // CompositeCost counts levels in the first branch, so
-            // threshold + 1 levels (0..threshold) go there.
+            // CompositeCost counts levels in the first branch, so levels
+            // 0..threshold (threshold + 1 of them) go there.
             return new CompositeCost(threshold + 1,
                 new FirstFreeCost(new ExponentialCost(BigNumber.TEN.pow(baseDex), Math.log2(growth))),
                 cost);
@@ -471,8 +351,7 @@ var init = () => {
     };
     var rhoCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 5600, 500, false, 5000, 6000);
     var lambdaCost = (baseDex, growth, threshold) => chainedCost(baseDex, growth, threshold, 1579, 132, false, 1332, 1596);
-    // Defines systems used within the theory including main equation and challenges
-    // Abstract Class
+    // Systems: main equation (0) and Assignments 1-7.
     class System {
         systemId;
         upgrades = [];
@@ -600,7 +479,6 @@ var init = () => {
             this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.lambda];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
@@ -648,7 +526,6 @@ var init = () => {
                 this.currency += this.getC1(this.c1.upgrade.level) * this.getC2(this.c2.upgrade.level) 
                 * this.getLambda(this.lambda.upgrade.level) * BigNumber.from(Math.sin(Math.PI * this.t)) * dt
             }
-            // else do nothing
             if (this.currency > this.maxRho){
                 this.maxRho = this.currency
             }
@@ -695,7 +572,6 @@ var init = () => {
             theory.secondaryEquationHeight = 75;
             theory.secondaryEquationScale = 1.4;
             if (laplaceActive) {
-                // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "s = e^{i\\pi t}";
                 result += "\\\\ \\operatorname{Re}(q_s) = " + this.getRQs() + ", \\ \\operatorname{Im}(q_s) = " + this.getIQs()
@@ -703,7 +579,6 @@ var init = () => {
                 return result
             }
             else {
-                // Default case
                 let result = "\\begin{matrix}"
                 result += "\\sin(\\pi t) = " + BigNumber.from(Math.sin(Math.PI * this.t))
                 result += "\\\\ \\rho_{\\max} = " + this.maxRho.toString()
@@ -829,7 +704,6 @@ var init = () => {
             this.upgrades = [this.c1, this.c2, this.n, this.c1s, this.c2s, this.lambda, this.timeMachine];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
@@ -838,7 +712,7 @@ var init = () => {
         getC2(level) { return BigNumber.from(1.8).pow(level); }
         getN(level) { return 2 * level + 1; }
         getNFactorial(value) { return (2 * BigNumber.PI * value).pow(0.5) * (BigNumber.from(value) / BigNumber.E).pow(value) * (
-            // Stirling series to approximate factorial
+                // Stirling series for the factorial.
               1 + 1 / (12 * value) + 1 / (288 * value ** 2) - 139 / (51840 * value ** 3) - 571 / (2488320 * value ** 4) )};
 
         getC1S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
@@ -904,7 +778,6 @@ var init = () => {
             theory.secondaryEquationHeight = 100;
             theory.secondaryEquationScale = 1.4;
             if (laplaceActive) {
-                // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "s = 2 \\lambda";
                 if (this.timeMachine.upgrade.level > 0) result += "\\\\ \\dot{t} = -1"
@@ -912,7 +785,6 @@ var init = () => {
                 return result
             }
             else {
-                // Default case
                 let result = "\\begin{matrix}"
                 result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
@@ -977,10 +849,8 @@ var init = () => {
                 internalId: 1,
                 description: (_) => Utils.getMath("\\omega_{t} = 6^{" + this.omegaT.upgrade.level + "}"),
                 info: (amount) => Utils.getMathTo("\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level), "\\omega_{t} = " + this.getOmegaT(this.omegaT.upgrade.level + amount)),
-                // Cost growth 8 > effect growth 6: at growth 6 the next level
-                // always cost ~10/omega_s seconds of production, a self-feeding
-                // loop to rho e10000 in minutes (playtester, 2026-12-17).
-                // Growth must also beat the omega_s loop threshold ~7.7.
+                // Cost growth must exceed effect growth and the omega_s loop
+                // threshold (~7.7), otherwise the upgrade feeds itself.
                 costModel: new ExponentialCost(1e1, Math.log2(8)),
                 laplaceUpgrade: false,
             }
@@ -1043,7 +913,6 @@ var init = () => {
             this.upgrades = [this.omegaT, this.omegaS, this.c, this.c1s, this.c2s];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
@@ -1114,7 +983,6 @@ var init = () => {
             theory.secondaryEquationHeight = 100;
             theory.secondaryEquationScale = 1.4;
             if (laplaceActive) {
-                // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "s = \\frac{1}{t}"
                 result += ", \\ \\lambda = \\frac{c_{1s}}{c_{2s}}"
@@ -1122,7 +990,6 @@ var init = () => {
                 return result
             }
             else {
-                // Default case
                 let result = "\\begin{matrix}"
                 result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
@@ -1253,7 +1120,6 @@ var init = () => {
             this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.c3s, this.lambda];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
@@ -1327,14 +1193,12 @@ var init = () => {
             theory.secondaryEquationHeight = 100;
             theory.secondaryEquationScale = 1.4;
             if (laplaceActive) {
-                // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "s = \\frac{1}{t}"
                 result += "\\end{matrix}"
                 return result
             }
             else {
-                // Default case
                 let result = "\\begin{matrix}"
                 result += "\\rho_{\\max} = " + this.maxRho.toString()
                 result += "\\end{matrix}"
@@ -1455,15 +1319,10 @@ var init = () => {
             this.upgrades = [this.c1, this.c2, this.c3, this.c1s, this.c2s, this.lambda, this.sUpgrade];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
 
-        // Repeatable: each completion decreases the banked alpha
-        // by 0.1 (minimum -1), which makes q_t grow slower. Goal
-        // for layer L is e(25 + 5(L - 1)), plus 5 OoM on layers
-        // 7-10 (Candidate 2), so layer 10's goal is e75.
         updateGoal() {
             let completions = getConvolutionCompletions();
             this.goal = BigNumber.TEN.pow(25 + 5 * completions + (completions >= 6 ? 5 : 0));
@@ -1478,17 +1337,14 @@ var init = () => {
         getC3(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level * 0.5); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // f(t) = t, L{g_alpha} = 1/s^alpha, so L{(f * g_alpha)} = 1/s^(alpha+2)
-        // and q_t = (f * g_alpha)(t) = t^(alpha+1) / Gamma(alpha+2).
-        // alpha is the banked value: 0 on the first run (q_t = t, the
-        // original growth), decreasing to -1 (q_t = 1, no growth).
+        // q_t = t^(alpha + 1) / Gamma(alpha + 2); alpha runs 0 to -1.
         getAlpha() { return convolutionAlpha; }
         getQT() {
             if (this.t <= 0) return BigNumber.ZERO;
             return BigNumber.from(Math.pow(this.t, this.getAlpha() + 0.8)
                 / gamma(this.getAlpha() + 1.8));
         }
-        // q_s = 1/s^(alpha+2) evaluated at s = 2
+        // q_s = 1 / s^(alpha + 2) at s = 2.
         getLambda(level) { return Math.pow(3, level); }
         getS(level) { return 2 * Math.pow(0.9, level); }
         getQS() { return BigNumber.from(Math.pow(this.getS(this.sUpgrade.upgrade.level), -(this.getAlpha() + 1.8))); }
@@ -1733,11 +1589,7 @@ var init = () => {
         getGamma(level = this.damping && this.damping.upgrade ? this.damping.upgrade.level : 0) { return 0.18 * Math.pow(0.9, level); }
         getRCap(level = this.rCap && this.rCap.upgrade ? this.rCap.upgrade.level : 0) { return Math.min(30, 5 + 5 * level); }
 
-        // Resonance: an impulse fired in phase (theta = 0) adds 2 to the
-        // amplitude R; firing off phase adds 2*cos(theta), so a badly
-        // timed impulse can damp the oscillator instead. R decays at
-        // rate gamma. Each impulse grants c1*c2*e^R rho instantly.
-        // There is no passive rho growth: q_t is a train of impulses.
+        // No passive rho growth: rho comes only from impulses, c1*c2*e^R each.
         fireImpulse() {
             if (laplaceActive || activeSystemId != 6) return;
             this.amplitude = Math.max(0, Math.min(this.getRCap(), this.amplitude + 0.13 * this.getRCap() * Math.cos(this.phase)));
@@ -1926,32 +1778,16 @@ var init = () => {
         getC2(level) { return BigNumber.TWO.pow(level); }
         getC1S(level) { return BigNumber.E.pow(level); }
         getC2S(level) { return Utils.getStepwisePowerSum(level, 2, 10, 0); }
-        // Goal dex rises by 20 per tier. Reaching the goal banks
-        // a pending completion without resetting the run, so
-        // multiple tiers can be completed in one run. The decaying
-        // multiplier bounds rho in a run, so over-banking stalls
-        // against the ceiling without a goal-step modifier.
+        // Reaching the goal banks a pending tier without resetting the run,
+        // so several tiers can complete in one run.
         goalDex() {
             return 60 + 20 * (a7Completions + this.pendingCompletions);
         }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
-        // Multiplicative Laplace transform with a decaying
-        // multiplier: q_t^* = lambda^{exp(-t/T)}, T = 900s, so
-        // (ln q_t)' = ln(lambda) exp(-t/T) and ln q_t accumulates
-        // that integral per whole 1s tick (NOT lambda^t: raising
-        // lambda must not apply retroactively to t already
-        // accumulated, and the exp(-t/T) factor means q_t is
-        // bounded by lambda^T however long a run idles).
+        // ln q_t accumulates ln(lambda) * exp(-t/T) per tick, never lambda^t:
+        // raising lambda must not apply retroactively. Bounded by T * ln(lambda).
         // rho = c1 c2 q_t - C instantaneously (not rho-dot).
-        // ln q_t is a difference of exponentials, so its
-        // multiplicative Laplace transform is easy: in the
-        // s-domain q_s^s = lambda^{T/(T s + 1)}, i.e.
-        // q_s = lambda^{T/(s (T s + 1))} (recovering the old
-        // q_s^s = lambda^{1/s} as T -> infinity), and
-        // Lambda-dot = 10 c1s c2s q_s. Cross-domain loop: s is
-        // lowered with rho in the t-domain, lambda is raised with
-        // Lambda in the s-domain.
-        getLambda(level) { return 1 + a7LambdaPerLevel * level + getA7LambdaBoost(); } // base 1.9 at cap 30, plus Psi boost; Psi hidden until first hand-in
+        getLambda(level) { return 1 + a7LambdaPerLevel * level + getA7LambdaBoost(); }
         getS(level) { return Math.pow(0.9, level); }
         getQT() { return BigNumber.TEN.pow(this.lnQT / Math.LN10); }
         getQS() {
@@ -1984,13 +1820,8 @@ var init = () => {
                 this.laplaceCurrency += this.getLambdaRate() * dt;
             }
             else{
-                // 1s tick rate: t advances in whole seconds, and
-                // ln q_t accumulates ln(lambda) exp(-t/T) at the
-                // CURRENT lambda. Lambda cannot change mid-tick (no
-                // purchases while offline), so the integral over a
-                // tick is exact for arbitrarily large dt (offline
-                // progress) in O(1), and saturates at the q_t
-                // ceiling instead of growing without bound.
+                // Exact for any dt at the current lambda (lambda cannot change
+                // mid-tick), and saturates at the ceiling: offline-safe.
                 this.tickAccumulator += dt;
                 let wholeSeconds = Math.floor(this.tickAccumulator);
                 if (wholeSeconds > 0) {
@@ -2005,13 +1836,6 @@ var init = () => {
                 this.updateCurrency();
             }
             if (this.currency > this.maxRho) this.maxRho = this.currency;
-            // Bank pending tiers WITHOUT resetting the run: rho, t,
-            // q_t, currencies and upgrades all carry on, the goal
-            // rises by 20 dex per tier, so multiple tiers can be
-            // completed in one run. Handing in (publication) ends
-            // the run and converts pending tiers into Psi. The
-            // while loop banks several tiers at once if a large
-            // offline tick overshoots multiple goals.
             while (this.maxRho >= this.goal) {
                 this.pendingCompletions += 1;
                 this.updateGoal();
@@ -2245,7 +2069,6 @@ var init = () => {
             this.upgrades = [this.tdot, this.c1, this.c2, this.c3, this.c1s, this.c2s, this.lambda, this.lambdaExponent, this.tDotExponent, this.omegaT, this.omegaS];
             for (var upgrade of this.upgrades) {
                 let temp = upgradeFactory(this.systemId, upgrade, this);
-                // this creates a 'pointer' to the real upgrade within the object instance
                 upgrade.upgrade = temp;
             }
         }
@@ -2379,7 +2202,6 @@ var init = () => {
             theory.secondaryEquationHeight = 75;
             theory.secondaryEquationScale = 1.4;
             if (laplaceActive) {
-                // Equation while under Laplace transform
                 let result = "\\begin{matrix}"
                 result += "\\dot{t} = -t \\\\"
                 result += "\\dot{s} = t"
@@ -2388,7 +2210,6 @@ var init = () => {
                 return result
             }
             else {
-                // Default case
                 let result = "\\begin{matrix}"
                 result += theory.latexSymbol + " = f(\\rho_{\\max})";
                 if (isChallengeCleared[5] == 1) result += "\\\\ R = " + resonanceAmplitude.toFixed(1) + " / " + getResonanceCap() + ", \\ \\Delta R = " + (getResonanceSwing() * Math.cos(resonancePhase)).toFixed(2) + " \\ (\\cos\\theta = " + Math.cos(resonancePhase).toFixed(2) + ")";
@@ -2418,7 +2239,9 @@ var init = () => {
     systems = [new MainSystem(), new ChallengeOne(), new ChallengeTwo(), new ChallengeThree(), new ChallengeFour(), new ChallengeFive(), new ChallengeSix(), new ChallengeSeven()]
 }
 
-// Essentially performs a reset of the given upgrades without a publish
+
+// ===== Theory entry points: tick, equations, publication, save/load =====
+
 var resetUpgrades = (upgradeList) => {
     upgradeList.forEach(upgrade => {
         upgrade.upgrade.level = 0;
@@ -2426,7 +2249,6 @@ var resetUpgrades = (upgradeList) => {
 }
 
 var updateAvailability = () => {
-    // Prevent the purchase of any upgrade while its system is not active
     let inactiveSystems = systems.filter(x => x.systemId != activeSystemId);
     inactiveSystems.forEach(system => {
         for (var upgrade of system.upgrades){
@@ -2451,13 +2273,8 @@ var updateAvailability = () => {
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.isAvailable = isChallengeCleared[5] == 1;
 }
 
-/**
- * Performs a single update tick by updating all currencies.
- * @param {number} elapsedTime - Real elapsed time since last tick
- * @param {number} multiplier - Multiplier to the elapsed time to account for rewards. (either 1 or 1.5)
- */
 var tick = (elapsedTime, multiplier) => {
-    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * cheatSpeed : elapsedTime, multiplier, elapsedTime); // TEST BRANCH: main production at cheat speed (1-1000x), assignments/resonance/automation real time
+    systems[activeSystemId].tick(activeSystemId == 0 ? elapsedTime * cheatSpeed : elapsedTime, multiplier, elapsedTime);    // Test branch: cheatSpeed applies to the main system only.
     let barPhase = activeSystemId == 6 ? systems[6].phase : resonancePhase;
     resonanceBar.progress = (Math.cos(barPhase) + 1) / 2;
     resonanceBar.progressColor = Math.cos(barPhase) > 0.9 ? Color.fromHex("#2E9E4F") : uiAccent();
@@ -2471,51 +2288,27 @@ var tick = (elapsedTime, multiplier) => {
     theory.invalidateTertiaryEquation();
 }
 
-/**
- * Main formula.
- * @returns {String} LaTeX equation
- */
 var getPrimaryEquation = () => {
     return systems[activeSystemId].primaryEquation();
 };
 
-/**
- * Formula right below the main one.
- * @returns {String} LaTeX equation
- */
 var getSecondaryEquation = () => {
     return systems[activeSystemId].secondaryEquation();
 };
 
-/**
- * Formula at the bottom of the equation area.
- * @returns {String} LaTeX equation
- */
 var getTertiaryEquation = () => {
     return systems[activeSystemId].tertiaryEquation();
 };
 
-/**
- * Defining this function activates 2D visualization.
- * Note: the point must be in the range [-3.4e38, 3.4e38] (single-precision floating point number)
- * @returns {number} Current graph value
- */
+// SDK: graph value must fit single-precision range [-3.4e38, 3.4e38].
 var get2DGraphValue = () => currency.value.sign * (BigNumber.ONE + currency.value.abs()).log10().toNumber();
 
-/**
- * @param {String} symbol - LaTeX symbol to use in this formula instead of theory.latexSymbol
- * @returns {String} LaTeX representation of the publication multiplier formula
- */
-// Short form only: full Psi/A definitions live in the Notebook
-// (Formulae / tau menu), this popup formula must fit the screen.
+// Short form only; full Psi/A definitions are in the Notebook Formulae.
 var getPublicationMultiplierFormula = (symbol) => a7Completions > 0
     ? "\\Pi = \\Psi A \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)"
     : "\\Pi = \\min\\left(\\frac{" + symbol + "^{3}}{2}, 10^{" + piCapDex + "}\\right)";
 
-/**
- * @param {BigNumber} tau - Tau value at which the publication multiplier should be calculated
- * @returns {BigNumber} Publication multiplier. Note: The result will be clamped to [1,∞)
- */
+// SDK clamps the result to [1, infinity).
 var getPublicationMultiplier = (tau) => {
     let tauDex = tau.max(BigNumber.ONE).log10().toNumber();
     let piDex = 3 * tauDex;
@@ -2523,45 +2316,20 @@ var getPublicationMultiplier = (tau) => {
         + Math.min(piDex - Math.log10(2), piCapDex));
 }
 
-/**
- * Given the current state of the game, returns the value that tau should have.
- * The game keeps the maximum between the current value of tau and the value
- * returned by this function.
- * @returns {BigNumber} Note: The result will be clamped to [0,∞)
- */
+// SDK keeps the maximum of current tau and this value; clamped to [0, infinity).
 var getTau = () => currency.value > BigNumber.ZERO
     ? BigNumber.TEN.pow(getTauDex(currency.value.log10().toNumber()))
     : BigNumber.ZERO;
 
-/**
- * Given a value of tau, returns the corresponding value in currency.
- * This function is for display purpose only. All other calculations
- * regarding publication multipliers and milestone costs are done
- * in terms of tau.
- * Example:
- * var getCurrencyFromTau = (tau) => [tau.max(BigNumber.ONE).pow(10), currency.symbol];
- * @param {BigNumber} tau - The tau value to convert. Use the provided parameter since it may be different from the current tau value.
- * @returns {Array.<BigNumber,string>} A pair [currency, symbol] where 'currency' is the currency value corresponding to the tau parameter, and 'symbol' is the symbol of the returned currency. 
- */
 var getCurrencyFromTau = (tau) => [BigNumber.TEN.pow(
     getRhoDexFromTauDex(tau.max(BigNumber.ONE).log10().toNumber())), currency.symbol];
 
-/**
- * Called right after publishing.
- * A good place to reset your internal state.
- */
 var postPublish = () => {
     changeLaplace(false, true);
     systems[activeSystemId].processPublish()
     theory.invalidateSecondaryEquation();
 };
 
-/**
- * You may have to keep track of some internal variables to help calculations.
- * If some values needs to be preserved when reloading the game, serialize
- * these values in the form of a string so that it is part of the save file.
- * @returns {String}
- */
 var getInternalState = () => {
     let state = {}
 
@@ -2592,11 +2360,7 @@ var getInternalState = () => {
     })
 }
 
-/**
- * Given the string that you provided with getInternalState, set the internal
- * state of the theory. This function needs to support empty/corrupted strings.
- * @param {String} state
- */
+// Must tolerate empty/corrupted state strings.
 var setInternalState = (state) => {
     if(state != "") {
         let values = JSON.parse(state);
@@ -2679,7 +2443,59 @@ var setInternalState = (state) => {
     }
 };
 
-// UI Sliders
+
+// ===== UI =====
+
+
+// ---- UI helpers ----
+var uiAccent = () => Color.fromHex("#D97706");
+var uiCard = (children) => ui.createFrame({
+    cornerRadius: 12, hasShadow: false,
+    borderColor: Color.BORDER, backgroundColor: Color.MEDIUM_BACKGROUND,
+    padding: new Thickness(12, 10, 12, 10), margin: new Thickness(0, 4, 0, 4),
+    content: ui.createStackLayout({ spacing: 8, children: children })
+});
+var uiHeading = (text) => ui.createLabel({
+    text: text, fontSize: 15, fontAttributes: FontAttributes.BOLD,
+    textColor: uiAccent(), horizontalTextAlignment: TextAlignment.CENTER,
+    margin: new Thickness(0, 2, 0, 2)
+});
+var uiDivider = () => ui.createBox({
+    heightRequest: 1, color: uiAccent(), opacity: 0.5,
+    margin: new Thickness(8, 4, 8, 4)
+});
+var uiInfo = (text) => ui.createLatexLabel({ text: text, fontSize: 13 });
+var uiPrimaryButton = (text, onClicked) => ui.createButton({
+    text: text, onClicked: onClicked, cornerRadius: 10, borderWidth: 1,
+    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+    textColor: Color.TEXT, fontSize: 15, heightRequest: 48,
+    margin: new Thickness(0, 4, 0, 4)
+});
+var uiMenuButton = (labelText, onTap) => ui.createFrame({
+    cornerRadius: 10, hasShadow: false, heightRequest: 48,
+    borderColor: uiAccent(), backgroundColor: Color.LIGHT_BACKGROUND,
+    padding: new Thickness(10, 6, 10, 6), margin: new Thickness(0, 3, 0, 3),
+    content: ui.createLatexLabel({
+        horizontalTextAlignment: TextAlignment.CENTER,
+        verticalTextAlignment: TextAlignment.CENTER,
+        text: labelText,
+    }),
+    onTouched: (e) => { if (e.type.isReleased()) onTap(); },
+});
+
+var uiNoteLabel = (noteText) => ui.createLabel({
+    text: noteText, fontSize: 15, lineHeight: 1.4,
+    fontFamily: FontFamily.CMU_REGULAR, fontAttributes: FontAttributes.ITALIC,
+    textColor: Color.TEXT, padding: new Thickness(4, 2, 4, 2),
+});
+
+var uiRewardNoteLabel = (noteText) => ui.createLatexLabel({ text: noteText, fontSize: 15 });
+
+var uiMenuStack = (children) => ui.createStackLayout({
+    spacing: 6, padding: new Thickness(6, 4, 6, 4), children: children
+});
+
+// ---- Controls, buttons and bars ----
 var tDomainSlider = ui.createSlider({
     value: tDomainTime,
     minimum: 1,
@@ -2705,7 +2521,6 @@ var autoLaplaceToggle = ui.createSwitch({
     }
 });
 
-// UI
 
 var laplaceButton = ui.createButton({
     text: !laplaceActive ? "Apply Laplace Transform" : "Invert Laplace Transform",
@@ -2813,187 +2628,101 @@ var tauInfoButton = ui.createButton({
 });
 
 
-
-// ---- Cheat menu (test branch only) ----
-// Preset breakpoints jump the internal state to roughly that stage:
-// cleared flags, Convolution layers, A7 tiers (A instant),
-// milestones/permanents maxed for the stage, main rho/Lambda set, all
-// system upgrades reset (buy-all from there). The menu is one list
-// of 14 breakpoint save-slot buttons; each loads that breakpoint.
-// LIMIT: tau and the publication multiplier are owned by the game,
-// not the theory, so jumping/loading backwards cannot lower them.
-// Publish after a jump to refresh Pi; use a fresh save for a true
-// rollback to an earlier breakpoint.
-var cheatBreakpoints = [
-    { name: "Fresh start", rhoDex: 0, cleared: 0, conv: 0, a7: 0 },
-    { name: "A1 unlock (Lambda e35)", rhoDex: 20, lambdaDex: 35, cleared: 0, conv: 0, a7: 0 },
-    { name: "A2 unlock (t e20)", rhoDex: 60, cleared: 1, conv: 0, a7: 0 },
-    { name: "A3 unlock (rho e1385)", rhoDex: 1385, cleared: 2, conv: 0, a7: 0 },
-    { name: "A4 unlock (rho e2400)", rhoDex: 2400, cleared: 3, conv: 0, a7: 0 },
-    { name: "Convolution 1 gate (rho e3400)", rhoDex: 3400, cleared: 4, conv: 0, a7: 0 },
-    { name: "A6 unlock (Convolution 2 done)", rhoDex: 4000, cleared: 5, conv: 2, a7: 0 },
-    { name: "A7 unlock (rho e5000)", rhoDex: 5000, cleared: 6, conv: 5, a7: 0 },
-    { name: "Pi cap (rho e6000, A7 x10)", rhoDex: 6000, cleared: 7, conv: 7, a7: 10 },
-    { name: "Convolution 10 gate (rho e7600)", rhoDex: 7600, cleared: 7, conv: 9, a7: 20 },
-    { name: "rho e8000 (A7 x25)", rhoDex: 8000, cleared: 7, conv: 10, a7: 25 },
-    { name: "rho e9000 (A7 x35)", rhoDex: 9000, cleared: 7, conv: 10, a7: 35 },
-    { name: "Near end (rho e9900, A7 x41)", rhoDex: 9900, cleared: 7, conv: 10, a7: 41 },
-    { name: "End (rho e10000, A7 x42)", rhoDex: 10000, cleared: 7, conv: 10, a7: 42 },
-];
-var cheatRefresh = () => {
-    currency.value = systems[activeSystemId].currency;
-    laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
-    updateAvailability();
-    theory.invalidatePrimaryEquation();
-    theory.invalidateSecondaryEquation();
-    theory.invalidateTertiaryEquation();
-};
-var cheatApplyBreakpoint = (bp) => {
-    changeLaplace(false, true);
-    activeSystemId = 0;
-    for (let system of systems) system.processPublish();
-    isChallengeCleared = [0, 1, 2, 3, 4, 5, 6].map(i => i < bp.cleared ? 1 : 0);
-    convolutionAlpha = -bp.conv / 10;
-    a7Completions = bp.a7;
-    aDexReleased = getADex(); // legacy field; A is instant
-    bestMaxRhoDex = [0, 0, 0, 0, 0, 0, 0, 0];
-    resonancePhase = Math.PI;
-    resonanceAmplitude = getResonanceFloor();
-    // Milestones/permanents appropriate to the stage.
-    c1Exponent.level = bp.rhoDex >= 60 ? 3 : 0;
-    piExponent.level = bp.rhoDex >= 60 ? 4 : 0;
-    lambdaBase.level = bp.rhoDex >= 60 ? 2 : 0;
-    challengeUnlock.level = bp.rhoDex >= 60 ? 1 : 0;
-    laplaceTransformUnlock.level = bp.rhoDex >= 20 ? 1 : 0;
-    if (resonanceCapUpgrade) { resonanceCapUpgrade.maxLevel = Math.max(resonanceCapUpgrade.level, bp.conv >= 10 ? 7 : 4); resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0; }
-    if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = bp.cleared >= 6 ? 5 : 0;
-    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = 0;
-    for (let i = 1; i <= 7; i++) systems[i].isUnlocked = i <= bp.cleared + 1;
-    systems[5].updateGoal();
-    systems[7].updateGoal();
-    systems[0].currency = bp.rhoDex > 0 ? BigNumber.TEN.pow(bp.rhoDex) : BigNumber.ZERO;
-    systems[0].laplaceCurrency = bp.lambdaDex !== undefined ? BigNumber.TEN.pow(bp.lambdaDex) : BigNumber.ZERO;
-    systems[0].t = bp.cleared >= 1 ? BigNumber.TEN.pow(20) : BigNumber.ZERO;
-    cheatRefresh();
-};
-var cheatSnapshot = () => {
-    let slots = cheatSlots;
-    cheatSlots = [null, null, null]; // avoid nesting slots inside a slot
-    let internal = getInternalState();
-    cheatSlots = slots;
-    return JSON.stringify({
-        internal: internal,
-        upgradeLevels: systems.map(system => system.upgrades.map(u => u.upgrade.level)),
-        milestones: [c1Exponent.level, piExponent.level, lambdaBase.level, challengeUnlock.level],
-        permanents: [laplaceTransformUnlock.level,
-            resonanceCapUpgrade ? resonanceCapUpgrade.level : 0,
-            resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0,
-            resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0],
-    });
-};
-var cheatLoadSnapshot = (slot) => {
-    if (!slot) return;
-    let data = JSON.parse(slot);
-    let slots = cheatSlots;
-    setInternalState(data.internal);
-    cheatSlots = slots; // loading a slot must not wipe the other slots
-    if (Array.isArray(data.upgradeLevels)) {
-        systems.forEach((system, i) => {
-            if (Array.isArray(data.upgradeLevels[i]))
-                system.upgrades.forEach((u, j) => {
-                    let level = parseInt(data.upgradeLevels[i][j]);
-                    if (isFinite(level) && level >= 0) u.upgrade.level = level;
-                });
-        });
-    }
-    if (Array.isArray(data.milestones)) {
-        c1Exponent.level = data.milestones[0] || 0;
-        piExponent.level = data.milestones[1] || 0;
-        lambdaBase.level = data.milestones[2] || 0;
-        challengeUnlock.level = data.milestones[3] || 0;
-    }
-    if (Array.isArray(data.permanents)) {
-        laplaceTransformUnlock.level = data.permanents[0] || 0;
-        if (resonanceCapUpgrade) resonanceCapUpgrade.level = data.permanents[1] || 0;
-        if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = data.permanents[2] || 0;
-        if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = data.permanents[3] || 0;
-    }
-    if (systems[5]) systems[5].updateGoal();
-    if (systems[7]) systems[7].updateGoal();
-    cheatRefresh();
-};
-var cheatConfirm = (text, action) => {
-    let menu;
-    menu = ui.createPopup({
-        title: "Cheat menu",
-        content: uiMenuStack([
-            uiCard([ui.createLatexLabel({ text: text, horizontalTextAlignment: TextAlignment.CENTER })]),
+// ---- Automation menu ----
+var laplaceAutomationMenu = ui.createPopup({
+    isPeekable: true,
+    title: "Automated Laplace Transform Settings",
+    content: uiMenuStack([
+        uiHeading("Automation"),
+        uiCard([
+           ui.createLatexLabel({
+                text: "Time in $t$ domain"
+            }),
+            ui.createLatexLabel({
+                text: () => Utils.getMath(tDomainTime + " \\text{ min}")
+            }),
+            tDomainSlider,
+            ui.createLatexLabel({
+                text: "Time in $s$ domain"
+            }),
+            ui.createLatexLabel({
+                text: () => Utils.getMath(sDomainTime + " \\text{ min}")
+            }),
+            sDomainSlider,
             ui.createGrid({
                 columnDefinitions: ["1*", "1*"],
+                rowSpacing: 0,
+                columnSpacing: 0,
                 children: [
-                    ui.createButton({ column: 0, text: "Apply", onClicked: () => { action(); menu.hide(); } }),
-                    ui.createButton({ column: 1, text: "Cancel", onClicked: () => menu.hide() }),
-                ]
+                    ui.createGrid({
+                        row: 0, column: 0,
+                        padding: new Thickness(0),
+                        margin: new Thickness(0),
+                        children: [
+                            ui.createLabel({
+                                row: 0, column: 0,
+                                horizontalTextAlignment: TextAlignment.START,
+                                verticalTextAlignment: TextAlignment.END,
+                                text: "Automation Switch",
+                            }),
+                            ui.createGrid({
+                                row: 1, column: 0,
+                                children: [
+                                    autoLaplaceToggle,
+                                    ui.createFrame({
+                                        padding: new Thickness(0),
+                                        margin: new Thickness(0),
+                                        opacity: 0.5,
+                                        inputTransparent: true,
+                                        backgroundColor: Color.LIGHT_BACKGROUND,
+                                        borderColor: Color.LIGHT_BACKGROUND,
+                                        isVisible: () => !automationEnabled,
+                                    }),
+                                ],
+                            }),
+                        ],
+                    }),
+
+                    ui.createGrid({
+                        row: 0, column: 1,
+                        padding: new Thickness(0),
+                        margin: new Thickness(0),
+                        children: [
+                            ui.createLabel({
+                                row: 0, column: 0,
+                                horizontalTextAlignment: TextAlignment.END,
+                                verticalTextAlignment: TextAlignment.END,
+                                text: "Time until next swap",
+                            }),
+                            ui.createLabel({
+                                row: 1, column: 0,
+                                horizontalTextAlignment: TextAlignment.END,
+                                verticalTextAlignment: TextAlignment.CENTER,
+                                text: () => {
+                                    if (!laplaceActive) {
+                                        return `${getTimeString(timer)} / ${getTimeString(tDomainTime * 60)}`;
+                                    } else {
+                                        return `${getTimeString(timer)} / ${getTimeString(sDomainTime * 60)}`;
+                                    }
+                                },
+                            }),
+                        ],
+                    }),
+                    ui.createBox({
+                        row: 0, column: 1,
+                        margin: new Thickness(0),
+                        opacity: 0.5,
+                        color: Color.LIGHT_BACKGROUND,
+                        isVisible: () => !automationEnabled,
+                    }),
+                ],
             }),
         ])
-    });
-    menu.show();
-};
-// Fresh controls on every open: a view keeps its parent after the popup
-// closes, so re-adding cached controls throws "This view already has a
-// parent" on reopen. Globals track the latest instances for load sync.
-var cheatSpeedSlider = null;
-var cheatReleaseToggle = null;
-var createCheatMenu = () => {
-    cheatSpeedSlider = ui.createSlider({
-        value: Math.log10(cheatSpeed),
-        minimum: 0,
-        maximum: 3,
-        onValueChanged: () => {
-            cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
-        }
-    });
-    cheatReleaseToggle = ui.createSwitch({
-        isToggled: cheatScaleRelease,
-        onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
-    });
-    let speedButtons = [1, 10, 100, 1000].map((speed, i) => ui.createButton({
-        column: i, text: speed + "x",
-        onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
-    }));
-    return ui.createPopup({
-        isPeekable: true,
-        title: "Cheat menu (test branch)",
-        content: ui.createScrollView({
-            heightRequest: 520,
-            content: uiMenuStack([
-                uiHeading("Cheat menu"),
-                uiCard([
-                    ui.createLatexLabel({ text: () => "Main-game speed: " + cheatSpeed + "x (assignments real time)" }),
-                    cheatSpeedSlider,
-                    ui.createGrid({ columnDefinitions: ["1*", "1*", "1*", "1*"], children: speedButtons }),
-                    ui.createLatexLabel({ text: "Scale A-release with speed (legacy; A is instant now)" }),
-                    cheatReleaseToggle,
-                ]),
-                uiHeading("Breakpoint save slots"),
-                uiCard([ui.createLatexLabel({
-                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A pays instantly, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
-                })]),
-                ...cheatBreakpoints.map((bp, i) => uiMenuButton((i + 1) + ". Load: " + bp.name,
-                    () => cheatConfirm("Load breakpoint save " + (i + 1) + ": " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
-            ])
-        })
-    });
-};
-var cheatButton = ui.createButton({
-    text: "Cheat",
-    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
-    margin: new Thickness(5, 0, 5, 0),
-    onClicked: () => createCheatMenu().show(),
-    column: 2,
-    row: 0,
+    ])
 });
 
+
+// ---- Statistics menu ----
 var createStatsMenu = () => {
     let labels = [];
     for (let i = 1; i <= 7; i++) {
@@ -3010,6 +2739,8 @@ var createStatsMenu = () => {
     });
 };
 
+
+// ---- Notebook: notes, formulae, bibliography, contents ----
 var laplaceTransformNotes = "My professor has given us a project: to reach infinity like he did for his most famous paper.\n\nI have come across something in my research. A technique to convert a complicated problem in the time domain to the s domain: the Laplace Transform. My idea is to approach the problem from the s domain and use it to help my progress in the t domain.";
 
 var assignmentNotes = {
@@ -3161,6 +2892,8 @@ var createBookMenu = () => ui.createPopup({
     ])
 });
 
+
+// ---- Assignment menus and flow ----
 var challengeMenuButton = ui.createButton({
     text: "Assignments",
     horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
@@ -3196,98 +2929,6 @@ var startChallenge = (challengeId) => {
     theory.invalidateSecondaryEquation();
     theory.invalidateTertiaryEquation();
 }
-
-var laplaceAutomationMenu = ui.createPopup({
-    isPeekable: true,
-    title: "Automated Laplace Transform Settings",
-    content: uiMenuStack([
-        uiHeading("Automation"),
-        uiCard([
-           ui.createLatexLabel({
-                text: "Time in $t$ domain"
-            }),
-            ui.createLatexLabel({
-                text: () => Utils.getMath(tDomainTime + " \\text{ min}")
-            }),
-            tDomainSlider,
-            ui.createLatexLabel({
-                text: "Time in $s$ domain"
-            }),
-            ui.createLatexLabel({
-                text: () => Utils.getMath(sDomainTime + " \\text{ min}")
-            }),
-            sDomainSlider,
-            ui.createGrid({
-                columnDefinitions: ["1*", "1*"],
-                rowSpacing: 0,
-                columnSpacing: 0,
-                children: [
-                    ui.createGrid({
-                        row: 0, column: 0,
-                        padding: new Thickness(0),
-                        margin: new Thickness(0),
-                        children: [
-                            ui.createLabel({
-                                row: 0, column: 0,
-                                horizontalTextAlignment: TextAlignment.START,
-                                verticalTextAlignment: TextAlignment.END,
-                                text: "Automation Switch",
-                            }),
-                            ui.createGrid({
-                                row: 1, column: 0,
-                                children: [
-                                    autoLaplaceToggle,
-                                    ui.createFrame({
-                                        padding: new Thickness(0),
-                                        margin: new Thickness(0),
-                                        opacity: 0.5,
-                                        inputTransparent: true,
-                                        backgroundColor: Color.LIGHT_BACKGROUND,
-                                        borderColor: Color.LIGHT_BACKGROUND,
-                                        isVisible: () => !automationEnabled,
-                                    }),
-                                ],
-                            }),
-                        ],
-                    }),
-
-                    ui.createGrid({
-                        row: 0, column: 1,
-                        padding: new Thickness(0),
-                        margin: new Thickness(0),
-                        children: [
-                            ui.createLabel({
-                                row: 0, column: 0,
-                                horizontalTextAlignment: TextAlignment.END,
-                                verticalTextAlignment: TextAlignment.END,
-                                text: "Time until next swap",
-                            }),
-                            ui.createLabel({
-                                row: 1, column: 0,
-                                horizontalTextAlignment: TextAlignment.END,
-                                verticalTextAlignment: TextAlignment.CENTER,
-                                text: () => {
-                                    if (!laplaceActive) {
-                                        return `${getTimeString(timer)} / ${getTimeString(tDomainTime * 60)}`;
-                                    } else {
-                                        return `${getTimeString(timer)} / ${getTimeString(sDomainTime * 60)}`;
-                                    }
-                                },
-                            }),
-                        ],
-                    }),
-                    ui.createBox({
-                        row: 0, column: 1,
-                        margin: new Thickness(0),
-                        opacity: 0.5,
-                        color: Color.LIGHT_BACKGROUND,
-                        isVisible: () => !automationEnabled,
-                    }),
-                ],
-            }),
-        ])
-    ])
-});
 
 var createChallengePlayPopup = (parent, i) => {
     var challenge = systems[i];
@@ -3438,13 +3079,9 @@ var challengeCompletionMenu = () => {
                         onClicked: () => {
                             if(isSystemCleared(activeSystemId)) {
                                 isChallengeCleared[activeSystemId - 1] = 1;
-                                // Assignment 5 is repeatable: each completion
-                                // decreases the banked alpha by 0.1, minimum -1.
                                 if(activeSystemId == 5 && convolutionAlpha > -1) {
                                     convolutionAlpha = Math.max(-1, Math.round((convolutionAlpha - 0.1) * 10) / 10);
                                 }
-                                // Assignment 7 is repeatable: handing in banks all
-                                // pending tiers at once; A pays instantly, no gates.
                                 if(activeSystemId == 7) {
                                     a7Completions += systems[7].pendingCompletions;
                                     systems[7].pendingCompletions = 0;
@@ -3468,6 +3105,181 @@ var challengeCompletionMenu = () => {
     return menu;
 }
 
+
+// ---- Cheat menu (test branch only; never merge) ----
+// Tau and the publication multiplier are game-owned: jumping backwards
+// cannot lower them. Publish after a jump to refresh Pi.
+var cheatBreakpoints = [
+    { name: "Fresh start", rhoDex: 0, cleared: 0, conv: 0, a7: 0 },
+    { name: "A1 unlock (Lambda e35)", rhoDex: 20, lambdaDex: 35, cleared: 0, conv: 0, a7: 0 },
+    { name: "A2 unlock (t e20)", rhoDex: 60, cleared: 1, conv: 0, a7: 0 },
+    { name: "A3 unlock (rho e1385)", rhoDex: 1385, cleared: 2, conv: 0, a7: 0 },
+    { name: "A4 unlock (rho e2400)", rhoDex: 2400, cleared: 3, conv: 0, a7: 0 },
+    { name: "Convolution 1 gate (rho e3400)", rhoDex: 3400, cleared: 4, conv: 0, a7: 0 },
+    { name: "A6 unlock (Convolution 2 done)", rhoDex: 4000, cleared: 5, conv: 2, a7: 0 },
+    { name: "A7 unlock (rho e5000)", rhoDex: 5000, cleared: 6, conv: 5, a7: 0 },
+    { name: "Pi cap (rho e6000, A7 x10)", rhoDex: 6000, cleared: 7, conv: 7, a7: 10 },
+    { name: "Convolution 10 gate (rho e7600)", rhoDex: 7600, cleared: 7, conv: 9, a7: 20 },
+    { name: "rho e8000 (A7 x25)", rhoDex: 8000, cleared: 7, conv: 10, a7: 25 },
+    { name: "rho e9000 (A7 x35)", rhoDex: 9000, cleared: 7, conv: 10, a7: 35 },
+    { name: "Near end (rho e9900, A7 x41)", rhoDex: 9900, cleared: 7, conv: 10, a7: 41 },
+    { name: "End (rho e10000, A7 x42)", rhoDex: 10000, cleared: 7, conv: 10, a7: 42 },
+];
+var cheatRefresh = () => {
+    currency.value = systems[activeSystemId].currency;
+    laplaceCurrency.value = systems[activeSystemId].laplaceCurrency;
+    updateAvailability();
+    theory.invalidatePrimaryEquation();
+    theory.invalidateSecondaryEquation();
+    theory.invalidateTertiaryEquation();
+};
+var cheatApplyBreakpoint = (bp) => {
+    changeLaplace(false, true);
+    activeSystemId = 0;
+    for (let system of systems) system.processPublish();
+    isChallengeCleared = [0, 1, 2, 3, 4, 5, 6].map(i => i < bp.cleared ? 1 : 0);
+    convolutionAlpha = -bp.conv / 10;
+    a7Completions = bp.a7;
+    aDexReleased = getADex(); // legacy field; A is instant
+    bestMaxRhoDex = [0, 0, 0, 0, 0, 0, 0, 0];
+    resonancePhase = Math.PI;
+    resonanceAmplitude = getResonanceFloor();
+    c1Exponent.level = bp.rhoDex >= 60 ? 3 : 0;
+    piExponent.level = bp.rhoDex >= 60 ? 4 : 0;
+    lambdaBase.level = bp.rhoDex >= 60 ? 2 : 0;
+    challengeUnlock.level = bp.rhoDex >= 60 ? 1 : 0;
+    laplaceTransformUnlock.level = bp.rhoDex >= 20 ? 1 : 0;
+    if (resonanceCapUpgrade) { resonanceCapUpgrade.maxLevel = Math.max(resonanceCapUpgrade.level, bp.conv >= 10 ? 7 : 4); resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0; }
+    if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = bp.cleared >= 6 ? 5 : 0;
+    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = 0;
+    for (let i = 1; i <= 7; i++) systems[i].isUnlocked = i <= bp.cleared + 1;
+    systems[5].updateGoal();
+    systems[7].updateGoal();
+    systems[0].currency = bp.rhoDex > 0 ? BigNumber.TEN.pow(bp.rhoDex) : BigNumber.ZERO;
+    systems[0].laplaceCurrency = bp.lambdaDex !== undefined ? BigNumber.TEN.pow(bp.lambdaDex) : BigNumber.ZERO;
+    systems[0].t = bp.cleared >= 1 ? BigNumber.TEN.pow(20) : BigNumber.ZERO;
+    cheatRefresh();
+};
+var cheatSnapshot = () => {
+    let slots = cheatSlots;
+    cheatSlots = [null, null, null]; // avoid nesting slots inside a slot
+    let internal = getInternalState();
+    cheatSlots = slots;
+    return JSON.stringify({
+        internal: internal,
+        upgradeLevels: systems.map(system => system.upgrades.map(u => u.upgrade.level)),
+        milestones: [c1Exponent.level, piExponent.level, lambdaBase.level, challengeUnlock.level],
+        permanents: [laplaceTransformUnlock.level,
+            resonanceCapUpgrade ? resonanceCapUpgrade.level : 0,
+            resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0,
+            resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0],
+    });
+};
+var cheatLoadSnapshot = (slot) => {
+    if (!slot) return;
+    let data = JSON.parse(slot);
+    let slots = cheatSlots;
+    setInternalState(data.internal);
+    cheatSlots = slots; // loading a slot must not wipe the other slots
+    if (Array.isArray(data.upgradeLevels)) {
+        systems.forEach((system, i) => {
+            if (Array.isArray(data.upgradeLevels[i]))
+                system.upgrades.forEach((u, j) => {
+                    let level = parseInt(data.upgradeLevels[i][j]);
+                    if (isFinite(level) && level >= 0) u.upgrade.level = level;
+                });
+        });
+    }
+    if (Array.isArray(data.milestones)) {
+        c1Exponent.level = data.milestones[0] || 0;
+        piExponent.level = data.milestones[1] || 0;
+        lambdaBase.level = data.milestones[2] || 0;
+        challengeUnlock.level = data.milestones[3] || 0;
+    }
+    if (Array.isArray(data.permanents)) {
+        laplaceTransformUnlock.level = data.permanents[0] || 0;
+        if (resonanceCapUpgrade) resonanceCapUpgrade.level = data.permanents[1] || 0;
+        if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = data.permanents[2] || 0;
+        if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = data.permanents[3] || 0;
+    }
+    if (systems[5]) systems[5].updateGoal();
+    if (systems[7]) systems[7].updateGoal();
+    cheatRefresh();
+};
+var cheatConfirm = (text, action) => {
+    let menu;
+    menu = ui.createPopup({
+        title: "Cheat menu",
+        content: uiMenuStack([
+            uiCard([ui.createLatexLabel({ text: text, horizontalTextAlignment: TextAlignment.CENTER })]),
+            ui.createGrid({
+                columnDefinitions: ["1*", "1*"],
+                children: [
+                    ui.createButton({ column: 0, text: "Apply", onClicked: () => { action(); menu.hide(); } }),
+                    ui.createButton({ column: 1, text: "Cancel", onClicked: () => menu.hide() }),
+                ]
+            }),
+        ])
+    });
+    menu.show();
+};
+// Fresh controls on every open: a view keeps its parent after the popup
+// closes, so re-adding cached controls throws "This view already has a
+// parent" on reopen. Globals track the latest instances for load sync.
+var cheatSpeedSlider = null;
+var cheatReleaseToggle = null;
+var createCheatMenu = () => {
+    cheatSpeedSlider = ui.createSlider({
+        value: Math.log10(cheatSpeed),
+        minimum: 0,
+        maximum: 3,
+        onValueChanged: () => {
+            cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
+        }
+    });
+    cheatReleaseToggle = ui.createSwitch({
+        isToggled: cheatScaleRelease,
+        onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
+    });
+    let speedButtons = [1, 10, 100, 1000].map((speed, i) => ui.createButton({
+        column: i, text: speed + "x",
+        onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
+    }));
+    return ui.createPopup({
+        isPeekable: true,
+        title: "Cheat menu (test branch)",
+        content: ui.createScrollView({
+            heightRequest: 520,
+            content: uiMenuStack([
+                uiHeading("Cheat menu"),
+                uiCard([
+                    ui.createLatexLabel({ text: () => "Main-game speed: " + cheatSpeed + "x (assignments real time)" }),
+                    cheatSpeedSlider,
+                    ui.createGrid({ columnDefinitions: ["1*", "1*", "1*", "1*"], children: speedButtons }),
+                    ui.createLatexLabel({ text: "Scale A-release with speed (legacy; A is instant now)" }),
+                    cheatReleaseToggle,
+                ]),
+                uiHeading("Breakpoint save slots"),
+                uiCard([ui.createLatexLabel({
+                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A pays instantly, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
+                })]),
+                ...cheatBreakpoints.map((bp, i) => uiMenuButton((i + 1) + ". Load: " + bp.name,
+                    () => cheatConfirm("Load breakpoint save " + (i + 1) + ": " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
+            ])
+        })
+    });
+};
+var cheatButton = ui.createButton({
+    text: "Cheat",
+    horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
+    margin: new Thickness(5, 0, 5, 0),
+    onClicked: () => createCheatMenu().show(),
+    column: 2,
+    row: 0,
+});
+
+
+// ---- Equation overlay and currency bar ----
 var getImageSize = (width) => {
     if(width >= 1080)
       return 72;
