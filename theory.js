@@ -9,7 +9,7 @@ var id = "LT";
 var name = "Laplace Transforms";
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.95-test-sped-up";
+var version = "1.6.96-test-sped-up";
 var currency;
 
 // ===== State =====
@@ -51,9 +51,7 @@ var resonancePhase = Math.PI; // initial phase: cos = -1, swings to peak
 var resonanceAmplitude = 0;
 var resonanceCapUpgrade;
 var mainFireUpgrade;
-var resonanceOmegaUpgrade;
 var resonanceGammaUpgrade;
-var getResonanceOmega = () => 1;
 var getResonanceGamma = () => 0.02 * Math.pow(0.95, resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0);
 var getResonanceCap = () => 10 + 2 * (resonanceCapUpgrade ? resonanceCapUpgrade.level : 0);
 var getResonanceSwing = () => getResonanceCap() / 5;
@@ -184,11 +182,6 @@ var init = () => {
         resonanceCapUpgrade.getInfo = (_) => Utils.getMath("R_{\\max} = " + getResonanceCap() + ", \\ \\Delta R = " + getResonanceSwing() + " \\cos\\theta");
         resonanceCapUpgrade.isAvailable = false;
         resonanceCapUpgrade.maxLevel = 4;    // Convolution 10 raises this maxLevel by 3 in updateAvailability.
-        resonanceOmegaUpgrade = theory.createPermanentUpgrade(6, currency,
-            new ExponentialCost(BigNumber.TEN.pow(3400), 500 / Math.log10(2)));
-        resonanceOmegaUpgrade.getDescription = (_) => "Increase resonance frequency";
-        resonanceOmegaUpgrade.getInfo = (_) => Utils.getMath("\\omega = 1.05^{" + resonanceOmegaUpgrade.level + "}");
-        resonanceOmegaUpgrade.isAvailable = false;
         resonanceGammaUpgrade = theory.createPermanentUpgrade(7, currency,
             new ExponentialCost(BigNumber.TEN.pow(3500), 500 / Math.log10(2)));
         resonanceGammaUpgrade.getDescription = (_) => "Decrease resonance damping";
@@ -261,24 +254,26 @@ var init = () => {
             }
         }
 
+        // amount is the number of levels refunded and temp.level has
+        // already dropped by that many (mirroring bought), so the levels
+        // being credited back are [temp.level, temp.level + amount).
         temp.refunded = (amount) => {
-            if(amount - temp.level >= 0 && upgrade.laplaceUpgrade == false){
+            if(amount <= 0) return;
+            if(upgrade.laplaceUpgrade == false){
                 if(!upgrade.isSuperExponentialCost) {
-                    system.currency += upgrade.costModel.getSum(temp.level, amount - temp.level);
+                    system.currency += upgrade.costModel.getSum(temp.level, temp.level + amount);
                 }
                 else{
                     // Because the cost scaling is so sharp, assume the cumulative cost equals the cost of the highest level purchased
-                    system.currency += upgrade.costModel.getCost(temp.level);
+                    system.currency += upgrade.costModel.getCost(temp.level + amount - 1);
                 }
             }
-            else if(amount - temp.level >= 0 && upgrade.laplaceUpgrade == true){
-                log(amount - temp.level)
-                log(temp.level)
+            else if(upgrade.laplaceUpgrade == true){
                 if(!upgrade.isSuperExponentialCost) {
-                    system.laplaceCurrency += upgrade.costModel.getSum(temp.level, amount - temp.level);
+                    system.laplaceCurrency += upgrade.costModel.getSum(temp.level, temp.level + amount);
                 }
                 else{
-                    system.laplaceCurrency += upgrade.costModel.getCost(temp.level);
+                    system.laplaceCurrency += upgrade.costModel.getCost(temp.level + amount - 1);
                 }
             }
         }
@@ -2122,7 +2117,7 @@ var init = () => {
                 this.s += this.t * (1 - BigNumber.E.pow(-dt));
                 this.t = this.t * BigNumber.E.pow(-dt);
                 if (isChallengeCleared[5]) {
-                    resonancePhase += getResonanceOmega() * realElapsedTime;
+                    resonancePhase += realElapsedTime;
                     resonanceAmplitude = getResonanceFloor() + (resonanceAmplitude - getResonanceFloor()) * Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) resonancePhase %= 2 * Math.PI;
                 }
@@ -2135,7 +2130,7 @@ var init = () => {
                 this.t += this.getTDot(this.tdot.upgrade.level) * dt;
                 this.q = this.getC3(this.c3.upgrade.level) * (1 - BigNumber.E.pow(-1 * this.t));
                 if (isChallengeCleared[5]) {
-                    resonancePhase += getResonanceOmega() * realElapsedTime;
+                    resonancePhase += realElapsedTime;
                     resonanceAmplitude = getResonanceFloor() + (resonanceAmplitude - getResonanceFloor()) * Math.exp(-getResonanceGamma() * realElapsedTime);
                     if (resonancePhase >= 2 * Math.PI) {
                         resonancePhase %= 2 * Math.PI;
@@ -3151,7 +3146,6 @@ var cheatApplyBreakpoint = (bp) => {
     laplaceTransformUnlock.level = bp.rhoDex >= 20 ? 1 : 0;
     if (resonanceCapUpgrade) { resonanceCapUpgrade.maxLevel = Math.max(resonanceCapUpgrade.level, bp.conv >= 10 ? 7 : 4); resonanceCapUpgrade.level = bp.cleared >= 6 ? (bp.conv >= 10 ? 7 : 4) : 0; }
     if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = bp.cleared >= 6 ? 5 : 0;
-    if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = 0;
     for (let i = 1; i <= 7; i++) systems[i].isUnlocked = i <= bp.cleared + 1;
     systems[5].updateGoal();
     systems[7].updateGoal();
@@ -3171,8 +3165,7 @@ var cheatSnapshot = () => {
         milestones: [c1Exponent.level, piExponent.level, lambdaBase.level, challengeUnlock.level],
         permanents: [laplaceTransformUnlock.level,
             resonanceCapUpgrade ? resonanceCapUpgrade.level : 0,
-            resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0,
-            resonanceOmegaUpgrade ? resonanceOmegaUpgrade.level : 0],
+            resonanceGammaUpgrade ? resonanceGammaUpgrade.level : 0],
     });
 };
 var cheatLoadSnapshot = (slot) => {
@@ -3200,7 +3193,8 @@ var cheatLoadSnapshot = (slot) => {
         laplaceTransformUnlock.level = data.permanents[0] || 0;
         if (resonanceCapUpgrade) resonanceCapUpgrade.level = data.permanents[1] || 0;
         if (resonanceGammaUpgrade) resonanceGammaUpgrade.level = data.permanents[2] || 0;
-        if (resonanceOmegaUpgrade) resonanceOmegaUpgrade.level = data.permanents[3] || 0;
+        // Legacy snapshots may carry a fourth permanents entry (the removed
+        // resonance omega upgrade, always level 0); it is ignored.
     }
     if (systems[5]) systems[5].updateGoal();
     if (systems[7]) systems[7].updateGoal();
