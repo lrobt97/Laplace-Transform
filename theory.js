@@ -9,7 +9,7 @@ var id = "LT";
 var name = "Laplace Transforms";
 var description = "A custom theory based on Laplace transforms.";
 var authors = "Gaunter#1337";
-var version = "1.6.93-test-sped-up";
+var version = "1.6.95-test-sped-up";
 var currency;
 
 // ===== State =====
@@ -304,7 +304,7 @@ var init = () => {
         }
     }
     // Static cost curve, continuous at every boundary. Slopes multiply
-    // log10(growth): 1 to threshold, 1.005 to the transition target dex,
+    // log10(growth): 1 to threshold, 1.0075 to the transition target dex,
     // a catch-up slope rejoining at the rejoin dex, 1.0155 to the chain
     // start, then 1.0155 * 1.005^j per segment (final segment open-ended).
     // Right-nested CompositeCost keeps bulk buying analytical.
@@ -314,12 +314,12 @@ var init = () => {
         let seg = Math.max(1, Math.round(segOoM / incDex));
         let segments = 12;
         let threshDex = baseDex + incDex * threshold;
-        let trans = Math.round((transTargetDex - threshDex) / (1.005 * incDex));
+        let trans = Math.round((transTargetDex - threshDex) / (1.0075 * incDex));
         let rejoin = Math.round((rejoinDex - threshDex) / (1.0155 * incDex));
-        let catchMult = (1.0155 * rejoin - 1.005 * trans) / (rejoin - trans);
+        let catchMult = (1.0155 * rejoin - 1.0075 * trans) / (rejoin - trans);
         let dexPast = (x) => {
-            if (x <= trans) return threshDex + incDex * 1.005 * x;
-            if (x <= rejoin) return threshDex + incDex * (1.005 * trans + catchMult * (x - trans));
+            if (x <= trans) return threshDex + incDex * 1.0075 * x;
+            if (x <= rejoin) return threshDex + incDex * (1.0075 * trans + catchMult * (x - trans));
             if (x <= off) return threshDex + incDex * 1.0155 * x;
             let u = x - off;
             let nseg = Math.floor(u / seg);
@@ -337,7 +337,7 @@ var init = () => {
             cost = segCost(off + j * seg, seg, 1.0155 * Math.pow(1.005, j), cost);
         cost = segCost(rejoin, off - rejoin, 1.0155, cost);
         cost = segCost(trans, rejoin - trans, catchMult, cost);
-        cost = segCost(0, trans, 1.005, cost);
+        cost = segCost(0, trans, 1.0075, cost);
         if (firstFree) {
             // CompositeCost counts levels in the first branch, so levels
             // 0..threshold (threshold + 1 of them) go there.
@@ -1781,7 +1781,7 @@ var init = () => {
         // Reaching the goal banks a pending tier without resetting the run,
         // so several tiers can complete in one run.
         goalDex() {
-            return 60 + 20 * (a7Completions + this.pendingCompletions);
+            return 80 + 20 * (a7Completions + this.pendingCompletions);
         }
         updateGoal() { this.goal = BigNumber.TEN.pow(this.goalDex()); }
         // ln q_t accumulates ln(lambda) * exp(-t/T) per tick, never lambda^t:
@@ -2400,9 +2400,9 @@ var setInternalState = (state) => {
             if(systems[7]) {
                 // Clamp legacy pending tiers to what maxRho could
                 // actually have banked: tier k needs goal
-                // e(60+20(n+k-1)) reached.
+                // e(80+20(n+k-1)) reached.
                 let maxDex = systems[7].maxRho.log10().toNumber();
-                let maxPending = Math.max(0, Math.floor((maxDex - 60) / 20) - a7Completions + 1);
+                let maxPending = Math.max(0, Math.floor((maxDex - 80) / 20) - a7Completions + 1);
                 if(systems[7].pendingCompletions > maxPending)
                     systems[7].pendingCompletions = maxPending;
                 systems[7].updateGoal();
@@ -2760,7 +2760,7 @@ var rewardNotes = {
     3: "$\\Omega = \\omega_{t} \\omega_{s}$.",
     4: "$\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$ (t-domain).",
     5: "$\\alpha \\rightarrow \\alpha - 0.1$ per completion, min $-1$. Ten completions.\n$\\dot{\\Lambda} \\times 2$ per completion.\n$R_{\\text{floor}}$: $+15\\%\\,R_{\\max}$ per layer, layers 1-6; $+2.5\\%$ per layer, layers 7-10.\nTenth: resonance cap limit $+3$ levels.\nGoal: $+5$ OoM per layer, further $+5$ on layers 7-10.",
-    7: "Goal $10^{60+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.2(1 - e^{-12.88(\\sqrt{n+4}-2)/32.2})$",
+    7: "Goal $10^{80+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.2(1 - e^{-12.88(\\sqrt{n+4}-2)/32.2})$",
 };
 
 var createNotesMenu = () => ui.createPopup({
