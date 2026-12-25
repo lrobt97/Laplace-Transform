@@ -8,7 +8,7 @@ import { log } from "../../../Downloads/TheorySDK.Win.1.4.29/api/Utils";
 var id = "LT";
 var name = "Laplace Transforms";
 var description = "A custom theory based on Laplace transforms.";
-var authors = "Gaunter#1337";
+var authors = "Gaunter#1337, Generative AI (balance assist)";
 var version = "1.6.97-test-sped-up";
 var currency;
 
@@ -33,7 +33,7 @@ var a7Completions = 0;
 var aDexReleased = 0; // legacy save compat only; A is instant now
 // Cheat state: test branch only, never merge. Assignments, resonance and
 // automation stay real-time; cheatScaleRelease is save-compat only.
-var cheatSpeed = 1000;
+var cheatSpeed = 1;
 var cheatScaleRelease = true;
 var cheatSlots = [null, null, null]; // custom save slots (JSON strings)
 
@@ -2550,7 +2550,7 @@ var resonanceButton = ui.createButton({
     horizontalOptions: LayoutOptions.FILL_AND_EXPAND,
     margin: new Thickness(5, 0, 5, 0),
     onClicked: () => fireResonanceImpulse(),
-    isVisible: () => activeSystemId == 0 && isChallengeCleared[5] == 1,
+    isVisible: () => (activeSystemId == 0 && isChallengeCleared[5] == 1 && isChallengeCleared[5] < 10 ),
     column: 1,
     row: 0,
 });
@@ -2560,7 +2560,7 @@ var resonanceBar = ui.createProgressBar({
     progress: 0,
     heightRequest: 6,
     margin: new Thickness(10, 2, 10, 2),
-    isVisible: () => (activeSystemId == 0 && isChallengeCleared[5] == 1) || activeSystemId == 6,
+    isVisible: () => (activeSystemId == 0 && isChallengeCleared[5] == 1 && isChallengeCleared[5] < 10 ) || activeSystemId == 6,
     row: 3,
 });
 
@@ -2600,15 +2600,14 @@ var tauInfoMenu = ui.createPopup({
     content: ui.createScrollView({
         heightRequest: 420,
         content: uiMenuStack([
-            uiHeading("τ"),
+            uiHeading("τ formula"),
             uiCard([
                 ui.createLatexLabel({ fontSize: 11, text: () => Utils.getMath("\\log_{10} \\tau = \\begin{cases} 0.05 r & r \\leq 5000 \\\\ 250 + 0.07(r - 5000) & r > 5000 \\end{cases}") }),
                 ui.createLatexLabel({ text: "where $r = \\log_{10} \\rho_{\\max}$." }),
             ]),
+            uiHeading("Publication formula"),
             uiCard([
-            ]),
-            uiCard([
-                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.2 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.2})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$, paid instantly on hand-in)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
+                ui.createLatexLabel({ text: () => a7Completions > 0 ? "$\\Pi = \\Psi A \\min(\\tau^{3}/2, 10^{900})$, $\\log_{10} \\Psi = 590 \\max(0, \\log_{10} \\tau - 315)/285$, $\\log_{10} A = 32.2 (1 - e^{-12.88 (\\sqrt{n+4} - 2)/32.2})$ ($n = " + a7Completions + "$, $A = 10^{" + getADex().toFixed(1) + "}$)." : "$\\Pi = \\min(\\tau^{3}/2, 10^{900})$" }),
             ]),
         ])
     })
@@ -2738,26 +2737,31 @@ var createStatsMenu = () => {
 
 
 // ---- Notebook: notes, formulae, bibliography, contents ----
-var laplaceTransformNotes = "My professor has given us a project: to reach infinity like he did for his most famous paper.\n\nI have come across something in my research. A technique to convert a complicated problem in the time domain to the s domain: the Laplace Transform. My idea is to approach the problem from the s domain and use it to help my progress in the t domain.";
-
+var laplaceTransformNotes = "My professor has given me a project: to reach infinity on an equation like he did for his most famous paper.\n\nI have come across something in my research. A technique to convert a complicated problem in the time domain to the s domain: the Laplace Transform. My idea is to approach the problem from the s domain and use it to help my progress in the t domain.";
 var assignmentNotes = {
-    1: "The work on my project is going well so far, however I should research other applications to enhance my progress.\n\nI will start with the basics. Trigonometry should help me understand the applications of Laplace Transforms to waveforms.",
-    2: "I was experimenting with Laplace Transforms and I got stuck on this formula. It seems that no matter how long I wait, I can't make any progress.\n\nMaybe I'll have better luck in the s domain?",
-    3: "I just attended a lecture today showing the application of Laplace Transforms to differential equations. I can use them to convert a differential equation into a simple algebraic problem in the s domain and convert my answer back to find the solution in the t domain. This might be useful for my project...",
-    4: "I discovered unit step functions recently, this has the value of 1 after a certain time otherwise it has the value of 0. I can use this to toggle on or off certain functions, or in real life signals.\n\nThis seems like a useful tool to avoid unhelpful functions, in earlier work, rather than relying on impossible values of time.",
-    5: "Differential equations were promising, but I've found an even better approach. I can take the convolution of two functions - a kind of average of the two - which has a nice result in the s domain as a simple product of the two.\n\nThis seems promising because I can now change the parameters of functions and model the effects in the s domain.",
-    6: "The Dirac Delta function is interesting, it's defined as equal to zero everywhere except when t = 0 where it reaches infinity. The curios part is the total area covered is exactly equal to 1...\n\nI might try to apply this to oscillating systems. If I can apply an impulse at precisely the right moment I might be able to do something with this...",
-    7: "I finally understand what my professor truly wants me to do in this project. He does not want us just to emulate him, he wants us to produce a novel technique.\n\nSo far I have only been looking at conventional calculus techniques. Limits, integrals, derivatives, etc. The multiplicative derivative seems like a promising alternative.\n\nRather than analysing the limits of a difference in values what if I analysed the limits of a ratio of values? I would able to model how fast my simulation multiplies per tick rather than its growth rate! I only care about orders of magnitude anyway, this seems like a much more sensible approach.",
+    1: "The work on my project is going well so far, however my professor is giving me more assignments that he says will help our research.\n\n Apparently trigonometry will help? Feels like I'm just repeating myself constantly with this...",
+    2: "This latest assignment is impossibly difficult; no matter how long I wait, I can't make any progress.\n\nMaybe I'll have better luck in the s domain?",
+    3: "Today's lecture showed Laplace Transforms can be used to solve differential equations. We change to a simple algebraic problem in the s domain, solve it and transform back into the t domain. This might be useful for my project...",
+    4: "These assignments are just getting longer and more of a distraction from my main project.\n\n Unit step functions - a function that is zero until it hits a certain value of t. How am I supposed to use this?",
+    5: "Convolutions don't make sense to me. It seems like a way to combine two functions into one? Apparently a box * a box = a triangle? Can it combine my notes into a solution for my project? I wish...",
+    6: "Professor is no longer giving me assignments. Finally. I have been thinking about how to approach the project and I have a new idea.\n\n Dirac delta functions. A function that is zero everywhere except at one point, where it is infinite. \n \n It seems like a way to model an impulse. I think I can use this to develop a new tool for my project?",
+    7: "I finally understand my professor is trying to teach us. He does not want me just to emulate his work, he wants me to produce a novel technique. To experiment.\n\nSo far I have only been looking at conventional calculus techniques. Limits, integrals, derivatives, etc. The multiplicative derivative seems like a promising alternative.\n\nRather than analysing the limits of a difference in values what if I analysed the limits of a ratio of values? My model would grow exponentially, faster than that even! I bet I can reach infinity faster than my professor dreamed of!",
 };
 
+let finale =
+  "I'm proud of you. \n \
+   We didn't always agree, but you've took my advice and applied it well. \n \
+   Multiplicative calculus... I never even expected someone to apply that but it works. Excellent thesis... \n \
+   Doctor.";
+theory.createStoryChapter(1, "Professor Feedback", finale, () => theory.tau >= BigNumber.TEN.pow(600));
 
 var rewardNotes = {
     1: "Automation: $\\mathcal{L}$, $\\mathcal{L}^{-1}$ on timers.\n$\\lambda_{\\text{base}} += 100$ on the first completion of every assignment.",
     2: "$\\dot{t}$ exponent $= 1 + 0.01 \\cdot \\text{level}$.",
     3: "$\\Omega = \\omega_{t} \\omega_{s}$.",
     4: "$\\Omega \\rightarrow \\Omega^{1 + \\log_{10}(1+t)/450}$ (t-domain).",
-    5: "$\\alpha \\rightarrow \\alpha - 0.1$ per completion, min $-1$. Ten completions.\n$\\dot{\\Lambda} \\times 2$ per completion.\n$R_{\\text{floor}}$: $+15\\%\\,R_{\\max}$ per layer, layers 1-6; $+2.5\\%$ per layer, layers 7-10.\nTenth: resonance cap limit $+3$ levels.\nGoal: $+5$ OoM per layer, further $+5$ on layers 7-10.",
-    7: "Goal $10^{80+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.2(1 - e^{-12.88(\\sqrt{n+4}-2)/32.2})$",
+    5: "$\\alpha \\rightarrow \\alpha - 0.1$ per completion, min $-1$. \n$\\dot{\\Lambda} \\times 2$ per completion.\n$R_{\\text{floor}}$: $+15\\%\\,R_{\\max}$ per layer \n\n Layers 1-6; $+2.5\\%$ per layer, layers 7-10.\n\nTenth: resonance cap limit $+3$ levels.\n\nGoal: $+5$ OoM per layer, further $+5$ on layers 7-10.",
+    7: "Goal $10^{80+20n}$, $n$ = tiers handed in. Tiers bank in one run, hand in together.\n\n$\\Pi = \\Psi A \\min(\\tau^3/2, 10^{900})$\n$\\log_{10}\\Psi = 590\\max(0, \\log_{10}\\tau - 315)/285$\n$\\log_{10}A = 32.2(1 - e^{-12.88(\\sqrt{n+4}-2)/32.2})$",
 };
 
 var createNotesMenu = () => ui.createPopup({
@@ -2822,7 +2826,7 @@ var createFormulaeMenu = () => {
             isPeekable: true,
             title: systems[i].name,
             content: uiMenuStack([
-                uiHeading(systems[i].name),
+                uiHeading(systems[i].name + " Reward Formulae"),
                 uiCard([uiRewardNoteLabel(rewardNotes[i])])
             ])
         }).show()));
@@ -2843,9 +2847,9 @@ var createBibliographyMenu = () => {
     let entries = ["Paul's Online Notes - Laplace Transforms (tutorial.math.lamar.edu). Clearest explanation I found, with tables. Start here.",
         "Khan Academy - Laplace transform (khanacademy.org). Good for the basics and worked examples.",
         "Wolfram MathWorld - Laplace Transform, Dirac Delta Function, Convolution (mathworld.wolfram.com). For checking definitions and transform pairs."];
-    if (systems[3] && systems[3].isUnlocked) entries.push("MIT OpenCourseWare 18.03 - Differential Equations (ocw.mit.edu). The Laplace lectures cover convolution and Dirac delta properly.");
+    if (systems[3] && systems[3].isUnlocked) entries.push("Paul's Online Notes - Solving IVP's with Laplace Transforms (tutorial.math.lamar.edu). Paul's notes coming in clutch again!");
     if (systems[5] && systems[5].isUnlocked) entries.push("3Blue1Brown - 'But what is a convolution?' (YouTube). The boxcar sketch in my Convolution notes is after a ResearchGate figure, but this video is what made it click.");
-    if (systems[7] && systems[7].isUnlocked) entries.push("Without this paper I would never have been able to complete the project. 'A Multiplicative Calculus Approach to Solve Applied Nonlinear Models', Mathematics 2023 (mdpi.com/2297-8747/28/2/28).");
+    if (systems[7] && systems[7].isUnlocked) entries.push("Without this paper I would never have been able to complete the project. 'Numan Yalcin, Ercan Celik, Ahmet Gokdogan,Multiplicative Laplace transform and its applications.");
     return ui.createPopup({
         title: "Bibliography",
         content: ui.createScrollView({
@@ -2853,7 +2857,7 @@ var createBibliographyMenu = () => {
             content: uiMenuStack([
                 uiHeading("Bibliography"),
                 uiDivider(),
-                uiCard([uiNoteLabel("things that actually helped me understand this stuff:\n\n" + entries.join("\n\n"))]),
+                uiCard([uiNoteLabel("things that actually helped me understand what was going on:\n\n" + entries.join("\n\n"))]),
             ]),
         }),
     });
@@ -3247,10 +3251,6 @@ var createCheatMenu = () => {
             cheatSpeed = Math.max(1, Math.min(1000, Math.round(Math.pow(10, cheatSpeedSlider.value))));
         }
     });
-    cheatReleaseToggle = ui.createSwitch({
-        isToggled: cheatScaleRelease,
-        onToggled: () => { cheatScaleRelease = cheatReleaseToggle.isToggled; }
-    });
     let speedButtons = [1, 10, 100, 1000].map((speed, i) => ui.createButton({
         column: i, text: speed + "x",
         onClicked: () => { cheatSpeed = speed; cheatSpeedSlider.value = Math.log10(speed); },
@@ -3266,12 +3266,10 @@ var createCheatMenu = () => {
                     ui.createLatexLabel({ text: () => "Main-game speed: " + cheatSpeed + "x (assignments real time)" }),
                     cheatSpeedSlider,
                     ui.createGrid({ columnDefinitions: ["1*", "1*", "1*", "1*"], children: speedButtons }),
-                    ui.createLatexLabel({ text: "Scale A-release with speed (legacy; A is instant now)" }),
-                    cheatReleaseToggle,
                 ]),
                 uiHeading("Breakpoint save slots"),
                 uiCard([ui.createLatexLabel({
-                    text: "Jumping sets rho, cleared assignments, Convolution layers and A7 tiers for that stage (A pays instantly, upgrades reset - buy all). Publish after jumping to refresh Pi. Tau/Pi cannot go down, so jumping backwards keeps the higher tau.",
+                    text: "Jumping sets $\\rho$, cleared assignments, Convolution layers and A7 tiers for that stage. NOTE: $\\tau$ cannot go down, so jumping backwards keeps the higher $\\tau.$",
                 })]),
                 ...cheatBreakpoints.map((bp, i) => uiMenuButton((i + 1) + ". Load: " + bp.name,
                     () => cheatConfirm("Load breakpoint save " + (i + 1) + ": " + bp.name + "?", () => cheatApplyBreakpoint(bp)))),
